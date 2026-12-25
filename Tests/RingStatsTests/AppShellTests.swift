@@ -144,8 +144,8 @@ struct AppShellTests {
         delegate.showPopover(anchoredTo: Self.menuBarButton, visibleFrame: Self.screen)
         defer { delegate.closePopover() }
         let panel = try #require(delegate.popoverPanel)
-        let stops = await tabStops(in: panel)
         let stats = Metric.defaultVisible.count
+        let stops = await tabStops(in: panel, expecting: stats + 2)
         // Every stat, the ☰ button, and the status line.
         #expect(stops.count == stats + 2, "\(stops)")
         #expect(stops.contains { $0.width == 28 && $0.height == 28 }, "no 28-point ☰ stop in \(stops)")
@@ -187,7 +187,12 @@ struct AppShellTests {
     /// inside a logged control, in which case it is that control's proxy and
     /// is not counted again. On macOS 15 the proxy for a logged control can
     /// land a press late, or not at all; neither changes the result.
-    private func tabStops(in window: NSWindow) async -> [NSRect] {
+    ///
+    /// On macOS 15 a press can also move focus two stops at once, and which
+    /// stop it passes over varies. So the walk makes at least 24 presses, to
+    /// notice a stop too many, and goes on up to 96 while it has seen fewer
+    /// than `expected`. A control Tab cannot reach is still never counted.
+    private func tabStops(in window: NSWindow, expecting expected: Int) async -> [NSRect] {
         window.contentView?.layoutSubtreeIfNeeded()
         window.makeKey()
         // Windows the test opened a moment ago still hand their first
@@ -203,7 +208,27 @@ struct AppShellTests {
         }
         var responderFrames: [NSRect] = []
         var previous: NSRect?
-        for _ in 0..<24 {
+        func stops() -> [NSRect] {
+            // SwiftUI's global space starts at the window's top left corner,
+            // title bar included; AppKit's window space at its bottom left.
+            var logged: [NSRect] = []
+            for stop in loggedHere() {
+                let inWindow = NSRect(
+                    x: stop.frame.minX, y: window.frame.height - stop.frame.maxY,
+                    width: stop.frame.width, height: stop.frame.height
+                )
+                if !logged.contains(inWindow) { logged.append(inWindow) }
+            }
+            // The log rounds frames outward, so a proxy's center can differ
+            // from its control's by a point or so. Controls sit much further
+            // apart than this tolerance, so a neighbor never matches.
+            let unlogged = responderFrames.filter { responder in
+                !logged.contains { abs($0.midX - responder.midX) <= 4 && abs($0.midY - responder.midY) <= 4 }
+            }
+            return logged + unlogged
+        }
+        for press in 0..<96 {
+            if press >= 24, stops().count >= expected { break }
             let loggedBefore = loggedHere().count
             window.selectNextKeyView(nil)
             var frame: NSRect?
@@ -230,35 +255,7 @@ struct AppShellTests {
                 if !responderFrames.contains(frame) { responderFrames.append(frame) }
             }
         }
-        // Logged frames are in the hosting view's own space; the hosting view
-        // converts them into the window space the responder frames use.
-        let hosting = Self.hostingView(in: window.contentView)
-        var loggedFrames: [NSRect] = []
-        for stop in loggedHere() {
-            let inWindow = (hosting?.convert(stop.frame, to: nil) ?? stop.frame).insetBy(dx: -4, dy: -4)
-            if !loggedFrames.contains(inWindow) { loggedFrames.append(inWindow) }
-        }
-        // The hosting view converts x exactly, but its y comes out a constant
-        // 36 points off (the scroll view it sits in), so the proxy test is x
-        // containment plus a y band wide enough for that and narrower than
-        // the gap between stacked controls.
-        let unlogged = responderFrames.filter { responder in
-            !loggedFrames.contains { logged in
-                logged.minX <= responder.midX && responder.midX <= logged.maxX
-                    && abs(responder.midY - logged.midY) <= 48
-            }
-        }
-        return loggedFrames.enumerated().map { NSRect(x: -1, y: -CGFloat($0.offset + 1), width: 0, height: 0) } + unlogged
-    }
-
-    /// The SwiftUI hosting view inside a window, wherever the shell put it.
-    private static func hostingView(in view: NSView?) -> NSView? {
-        guard let view else { return nil }
-        if String(describing: type(of: view)).hasPrefix("NSHostingView") { return view }
-        for child in view.subviews {
-            if let found = hostingView(in: child) { return found }
-        }
-        return nil
+        return stops()
     }
 
     /// One turn of the main run loop, so AppKit and SwiftUI can lay out the
@@ -291,7 +288,7 @@ struct AppShellTests {
         ]
         for (name, controller, count) in expected {
             let window = try #require(controller?.window, "\(name)")
-            let stops = await tabStops(in: window)
+            let stops = await tabStops(in: window, expecting: count)
             #expect(stops.count == count, "\(name): \(stops)")
         }
 
@@ -299,7 +296,7 @@ struct AppShellTests {
         setup.showConnectionWindow()
         let window = try #require(setup.connectionWindowController?.window)
         // Open Oura developer portal, Copy callback URL, I Have Created It.
-        #expect(await tabStops(in: window).count == 3)
+        #expect(await tabStops(in: window, expecting: 3).count == 3)
     }
 
     /// Every control on each Appearance tab is a Tab stop, with the system
@@ -323,7 +320,7 @@ struct AppShellTests {
             window.contentView = hosting
             window.orderFrontRegardless()
             defer { window.close() }
-            let stops = await tabStops(in: window)
+            let stops = await tabStops(in: window, expecting: count)
             #expect(stops.count == count, "\(tab): \(stops)")
         }
     }
