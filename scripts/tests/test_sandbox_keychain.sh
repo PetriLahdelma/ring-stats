@@ -101,7 +101,8 @@ SWIFT
   --identifier "$PROBE_ID" \
   --entitlements "$PROJECT_DIR/native/RingStats.entitlements" \
   "$WORK/probe"
-/usr/bin/codesign -d --entitlements - "$WORK/probe" 2>/dev/null | /usr/bin/grep -q "com.apple.security.app-sandbox" \
+entitlements="$(/usr/bin/codesign -d --entitlements - "$WORK/probe" 2>/dev/null || true)"
+[[ "$entitlements" == *"com.apple.security.app-sandbox"* ]] \
   || { echo "FAIL: probe is not signed with the sandbox entitlement" >&2; exit 1; }
 
 "$WORK/probe"
