@@ -466,14 +466,16 @@ struct MenuPopoverView: View {
                 }
                 Divider().overlay(theme.divider)
                 HStack {
-                    BatteryRow(
-                        battery: model.snapshot.battery,
-                        loading: model.loading,
-                        stale: model.snapshot.batteryIsStale,
-                        staleSince: model.snapshot.batteryFetchedAt,
-                        needsPermission: batteryNeedsAccess,
-                        theme: theme
-                    )
+                    if model.descriptor.capabilities.reportsBattery {
+                        BatteryRow(
+                            battery: model.snapshot.battery,
+                            loading: model.loading,
+                            stale: model.snapshot.batteryIsStale,
+                            staleSince: model.snapshot.batteryFetchedAt,
+                            needsPermission: batteryNeedsAccess,
+                            theme: theme
+                        )
+                    }
                     Spacer()
                     optionsMenu
                 }

@@ -95,7 +95,7 @@ struct ShortcutIntentError: Error, CustomLocalizedStringResourceConvertible {
     let failure: ShortcutFailure
     let provider: String
 
-    init(_ failure: ShortcutFailure, provider: String = ProviderRegistry.defaultDisplayName) {
+    init(_ failure: ShortcutFailure, provider: String = ProviderRegistry.selected.descriptor.displayName) {
         self.failure = failure
         self.provider = provider
     }

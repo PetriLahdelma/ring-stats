@@ -22,7 +22,11 @@ capabilities, and the scope each metric needs), an account (`OAuthServicing`:
 sign-in, connection state, revocation), and a snapshot source
 (`SnapshotFetching`). `AppViewModel` works only through this boundary. It asks
 the descriptor which scopes to request and drops metrics the provider does not
-support before fetching.
+support before fetching. `ProviderRegistry` picks the provider from a saved
+ID and falls back to Oura; nothing in the app writes that ID yet, since there is
+one provider. A provider that does not report the ring battery
+(`ProviderCapabilities.reportsBattery`) gets no battery row, battery alerts, or
+battery menu-bar choice.
 
 `Metric` cases keep their vendor's meaning. Another provider's recovery score
 is a different measure from Oura's Readiness and would get its own case. Only

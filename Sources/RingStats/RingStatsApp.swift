@@ -638,7 +638,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let controller = makeWindow(
             title: "Ring Stats Appearance",
-            content: AppearanceSettingsView()
+            content: AppearanceSettingsView(capabilities: model.descriptor.capabilities)
         )
         appearanceWindowController = controller
         controller.showWindow(self)

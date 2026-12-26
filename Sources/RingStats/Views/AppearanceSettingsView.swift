@@ -46,6 +46,19 @@ struct AppearanceSettingsView: View {
             set: { textSizeRaw = $0.rawValue }
         )
     }
+    private var menuBarChoices: [MenuBarValuePreference] {
+        MenuBarValuePreference.choices(for: capabilities)
+    }
+
+    private var menuBarValue: Binding<MenuBarValuePreference> {
+        Binding(
+            get: {
+                let saved = MenuBarValuePreference.resolve(menuBarValueRaw)
+                return menuBarChoices.contains(saved) ? saved : .nothing
+            },
+            set: { menuBarValueRaw = $0.rawValue }
+        )
+    }
     @Environment(\.textScale) private var textScale
 
     static let windowWidth: CGFloat = 500
@@ -66,9 +79,17 @@ struct AppearanceSettingsView: View {
     @FocusState private var tabBarFocused: Bool
     @State private var tabBarRingVisible = false
 
+    /// What the connected provider supplies; settings it cannot honor are
+    /// left out.
+    private let capabilities: ProviderCapabilities
+
     /// - Parameter initialTab: The tab to open on. The state gallery renders
     ///   each one; the app reopens on the last tab used.
-    init(initialTab: AppearanceTab? = nil) {
+    init(
+        initialTab: AppearanceTab? = nil,
+        capabilities: ProviderCapabilities = ProviderRegistry.selected.descriptor.capabilities
+    ) {
+        self.capabilities = capabilities
         let stored = UserDefaults.standard.string(forKey: MetricConfiguration.storageKey)
         _configuration = State(initialValue: MetricConfiguration.decode(stored))
         _tab = State(initialValue: initialTab ?? AppearanceTab.resolve(UserDefaults.standard.string(forKey: AppearanceTab.storageKey)))
@@ -261,31 +282,35 @@ extension AppearanceSettingsView {
                     .foregroundStyle(Palette.alertText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            notificationRow(
-                "Low battery alert",
-                caption: "Notifies you once when the ring drops below the level you choose, and again only after it has charged.",
-                isOn: $lowBatteryAlerts,
-                hint: "Notifies you when the ring battery drops below \(lowBatteryThreshold)%"
-            ) {
-                if lowBatteryAlerts {
-                    Picker("Below", selection: $lowBatteryThreshold) {
-                        ForEach(LowBatteryAlert.thresholds, id: \.self) { level in
-                            Text("Below \(level)%").tag(level)
+            if capabilities.reportsBattery {
+                notificationRow(
+                    "Low battery alert",
+                    caption: "Notifies you once when the ring drops below the level you choose, and again only after it has charged.",
+                    isOn: $lowBatteryAlerts,
+                    hint: "Notifies you when the ring battery drops below \(lowBatteryThreshold)%"
+                ) {
+                    if lowBatteryAlerts {
+                        Picker("Below", selection: $lowBatteryThreshold) {
+                            ForEach(LowBatteryAlert.thresholds, id: \.self) { level in
+                                Text("Below \(level)%").tag(level)
+                            }
                         }
+                        .labelsHidden()
+                        .fixedSize()
+                        .keyboardStepper(cornerRadius: 6) { offset in
+                            let all = LowBatteryAlert.thresholds
+                            let index = (all.firstIndex(of: lowBatteryThreshold) ?? 2) + offset
+                            if all.indices.contains(index) { lowBatteryThreshold = all[index] }
+                        }
+                        .accessibilityLabel("Low battery level")
                     }
-                    .labelsHidden()
-                    .fixedSize()
-                    .keyboardStepper(cornerRadius: 6) { offset in
-                        let all = LowBatteryAlert.thresholds
-                        let index = (all.firstIndex(of: lowBatteryThreshold) ?? 2) + offset
-                        if all.indices.contains(index) { lowBatteryThreshold = all[index] }
-                    }
-                    .accessibilityLabel("Low battery level")
                 }
             }
             notificationRow(
                 "Quiet hours",
-                caption: "No notifications between these hours; a low battery is announced afterwards if it is still low.",
+                caption: capabilities.reportsBattery
+                    ? "No notifications between these hours; a low battery is announced afterwards if it is still low."
+                    : "No notifications between these hours.",
                 isOn: $quietHoursOn,
                 hint: "Holds notifications between the chosen hours",
                 requiresPermission: false
@@ -298,12 +323,14 @@ extension AppearanceSettingsView {
                     }
                 }
             }
-            notificationRow(
-                "Charge before bed",
-                caption: "In the evening, if the ring is draining fast enough to be low by morning, suggests charging it. Uses the quiet hours as night, or 22:00 to 07:00.",
-                isOn: $bedtimeReminder,
-                hint: "Suggests charging in the evening when the ring will not last the night"
-            ) { EmptyView() }
+            if capabilities.reportsBattery {
+                notificationRow(
+                    "Charge before bed",
+                    caption: "In the evening, if the ring is draining fast enough to be low by morning, suggests charging it. Uses the quiet hours as night, or 22:00 to 07:00.",
+                    isOn: $bedtimeReminder,
+                    hint: "Suggests charging in the evening when the ring will not last the night"
+                ) { EmptyView() }
+            }
             notificationRow(
                 "Today's scores are in",
                 caption: "Once a day, when the morning sync lands. The notification names no value.",
@@ -471,17 +498,17 @@ extension AppearanceSettingsView {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                Picker("In the menu bar", selection: $menuBarValueRaw) {
-                    ForEach(MenuBarValuePreference.allCases) { choice in
-                        Text(choice.title).tag(choice.rawValue)
+                Picker("In the menu bar", selection: menuBarValue) {
+                    ForEach(menuBarChoices) { choice in
+                        Text(choice.title).tag(choice)
                     }
                 }
                 .labelsHidden()
                 .fixedSize()
                 .keyboardStepper(cornerRadius: 6) { offset in
-                    let all = MenuBarValuePreference.allCases
-                    let index = (all.firstIndex(of: MenuBarValuePreference.resolve(menuBarValueRaw)) ?? 0) + offset
-                    if all.indices.contains(index) { menuBarValueRaw = all[index].rawValue }
+                    let all = menuBarChoices
+                    let index = (all.firstIndex(of: menuBarValue.wrappedValue) ?? 0) + offset
+                    if all.indices.contains(index) { menuBarValue.wrappedValue = all[index] }
                 }
                 .accessibilityHint("Shows the chosen stat beside the menu bar icon")
             }

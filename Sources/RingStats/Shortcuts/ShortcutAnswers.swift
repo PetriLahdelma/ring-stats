@@ -18,6 +18,8 @@ enum ShortcutFailure: Error, Equatable {
     case noData(Metric)
     case unavailable(Metric)
     case batteryUnavailable
+    /// The provider has no ring battery to report, so retrying cannot help.
+    case batteryNotReported
 
     /// The sentence Shortcuts shows, naming the provider.
     func message(provider: String) -> String {
@@ -36,6 +38,8 @@ enum ShortcutFailure: Error, Equatable {
             "\(metric.title) could not be fetched from \(provider). Try again shortly."
         case .batteryUnavailable:
             "The ring battery could not be fetched from \(provider). Try again shortly."
+        case .batteryNotReported:
+            "\(provider) does not share the ring battery level."
         }
     }
 }
@@ -68,6 +72,7 @@ enum ShortcutAnswers {
     }
 
     static func battery(model: AppViewModel, visible: [Metric]) async throws(ShortcutFailure) -> ShortcutAnswer<Int> {
+        guard model.descriptor.capabilities.reportsBattery else { throw .batteryNotReported }
         try await refresh(model: model, metrics: Set(visible))
         guard let battery = model.snapshot.battery, let level = battery.level else {
             throw model.snapshot.batteryNeedsPermission ? .needsBatteryAccess : .batteryUnavailable

@@ -215,6 +215,23 @@ struct StateGalleryTests {
         try gallery.writeIndex()
     }
 
+    /// The battery alerts leave Appearance for a provider without a battery.
+    @Test func notificationsWithoutABatteryOfferFewerSwitches() throws {
+        let gallery = try GalleryWriter(subdirectory: "no-battery")
+        func render(_ capabilities: ProviderCapabilities) throws -> GalleryRender {
+            try GalleryRender(
+                view: AppearanceSettingsView(initialTab: .notifications, capabilities: capabilities),
+                width: AppearanceSettingsView.windowWidth
+            )
+        }
+        let without = try render(GalleryFixture.withoutBattery.capabilities)
+        try gallery.add(without, name: "appearance-notifications")
+        try gallery.writeIndex()
+        #expect(without.hasVisibleContent)
+        let with = try render(OuraProvider.descriptor.capabilities)
+        #expect(without.size.height < with.size.height)
+    }
+
     private func fittingSize<V: View>(_ view: V) -> CGSize {
         let hosting = NSHostingView(rootView: view)
         return hosting.fittingSize
@@ -232,6 +249,8 @@ enum GalleryState: String, CaseIterable {
     case resilienceAndLowBattery = "resilience-low-battery"
     case charging
     case charged
+    /// Connected to a provider that does not report the ring battery.
+    case noBattery = "no-battery"
     /// Connected, with the keyboard focus ring on the first stat.
     case keyboardFocus = "keyboard-focus"
     /// Connected, with the keyboard focus ring on the ☰ button.
@@ -279,6 +298,15 @@ struct GalleryFixture {
             await model.updateConnectionState()
         case .connected, .keyboardFocus, .menuFocus:
             model = try await Self.connected(results: [.success(full)], metrics: metrics, now: now)
+        case .noBattery:
+            var unpowered = full
+            unpowered.battery = nil
+            model = try await Self.connected(
+                results: [.success(unpowered)],
+                metrics: metrics,
+                now: now,
+                descriptor: Self.withoutBattery
+            )
         case .refreshing:
             // The second refresh is held open, leaving the model visibly
             // refreshing over the data from the first.
@@ -322,6 +350,18 @@ struct GalleryFixture {
         }
     }
 
+    static let withoutBattery = ProviderDescriptor(
+        id: ProviderID(rawValue: "no-battery"),
+        displayName: "Test Ring",
+        capabilities: ProviderCapabilities(
+            supportedMetrics: Set(Metric.allCases),
+            reportsBattery: false,
+            hasSandbox: false
+        ),
+        metricScopes: [:],
+        baseScopes: []
+    )
+
     private static func loadLandscapePhoto() {
         guard MenuPopoverBackground.landscapeImageOverride == nil else { return }
         let photo = URL(fileURLWithPath: #filePath)
@@ -340,13 +380,14 @@ struct GalleryFixture {
         api: SnapshotStub? = nil,
         results: [Result<HealthSnapshot, RingStatsError>],
         metrics: Set<Metric>,
-        now: Date
+        now: Date,
+        descriptor: ProviderDescriptor = OuraProvider.descriptor
     ) async throws -> AppViewModel {
         let api = api ?? SnapshotStub(results: results)
         let model = AppViewModel(
             auth: AuthStub(configured: true, connected: true),
             api: api,
-            descriptor: OuraProvider.descriptor,
+            descriptor: descriptor,
             now: { now },
             checkConnectionOnInit: false
         )
