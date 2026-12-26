@@ -281,7 +281,22 @@ struct InfrastructureSecurityTests {
     /// still read and answered while connections keep arriving. The callback
     /// is sent only once the storm is underway, and the storm runs until the
     /// callback has been answered.
+    ///
+    /// The exchange can finish before the producer's thread runs again, so a
+    /// round with no connection during it shows nothing about starvation.
+    /// Every round must answer the callback; the test repeats, with a new
+    /// server, until one round had connections arriving meanwhile.
     @Test func continuousConnectionsCannotStarveTheCallback() async throws {
+        var during = 0
+        for _ in 0..<10 where during == 0 {
+            during = try await connectionsDuringCallbackInAStorm()
+        }
+        #expect(during > 0, "no connections arrived while the callback was being sent")
+    }
+
+    /// Sends the callback during a connection storm, checks that it was
+    /// answered, and returns how many connections arrived meanwhile.
+    private func connectionsDuringCallbackInAStorm() async throws -> Int {
         let server = CallbackServer(expectedState: "storm-state")
         try await server.start()
         let waiter = Task { try await server.waitForCallback() }
@@ -308,7 +323,7 @@ struct InfrastructureSecurityTests {
         #expect(response.contains("200 OK"))
         #expect(URLComponents(url: callback, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "code" })?.value == "through")
-        #expect(during > 0, "no connections arrived while the callback was being sent")
+        return during
     }
 
     /// A process listening on the wildcard address, with any reuse option,
