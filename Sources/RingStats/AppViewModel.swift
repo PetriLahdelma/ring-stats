@@ -95,6 +95,9 @@ final class AppViewModel: ObservableObject {
         }
         let configured = await auth.isConfigured
         let connected = await auth.isConnected
+        // The example can be opened before a saved connection is found; it
+        // must not return when that connection ends.
+        if connected { exampleRequested = false }
         // An expired authorization has already cleared its token, so it
         // would read as merely configured; keep the more useful state.
         if state == .authorizationExpired, !connected { return }

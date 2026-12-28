@@ -62,6 +62,22 @@ struct AppViewModelTests {
         #expect(!model.isShowingExample)
     }
 
+    @Test @MainActor func findingASavedConnectionDropsTheExample() async {
+        let model = AppViewModel(
+            auth: AuthStub(configured: true, connected: true),
+            api: SnapshotStub(results: []),
+            descriptor: OuraProvider.descriptor,
+            checkConnectionOnInit: false
+        )
+        // Opened in the moment before the saved connection is found.
+        model.showExample()
+        #expect(model.isShowingExample)
+        await model.updateConnectionState()
+        #expect(!model.isShowingExample)
+        await model.disconnect()
+        #expect(!model.isShowingExample)
+    }
+
     @Test @MainActor func enablingMetricWithinTTLFetchesExpandedMetricSet() async {
         let now = LockedClock(Date(timeIntervalSince1970: 11_000))
         let auth = AuthStub(configured: true, connected: true)

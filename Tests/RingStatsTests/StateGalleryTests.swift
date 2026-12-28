@@ -215,6 +215,29 @@ struct StateGalleryTests {
         try gallery.writeIndex()
     }
 
+    /// The window pins its height, so a step that outgrew it would be cut off
+    /// without failing the render checks. Measure each step unpinned.
+    @Test func connectionStepsFitTheWindowAtEveryTextSize() async throws {
+        let model = AppViewModel(
+            auth: AuthStub(configured: false, connected: false),
+            api: SnapshotStub(results: []),
+            descriptor: OuraProvider.descriptor,
+            checkConnectionOnInit: false
+        )
+        await model.updateConnectionState()
+        for textSize in TextSizePreference.allCases {
+            let limit = (ConnectionSettingsView.windowHeight * textSize.scale).rounded()
+            for step in ConnectionStep.allCases {
+                var view = ConnectionSettingsView(initialStep: step, onShowExample: {})
+                view.pinsHeight = false
+                let height = fittingSize(
+                    view.environmentObject(model).environment(\.textScale, textSize.scale)
+                ).height
+                #expect(height <= limit, "\(step) at \(textSize) needs \(height) of \(limit)")
+            }
+        }
+    }
+
     private func fittingSize<V: View>(_ view: V) -> CGSize {
         let hosting = NSHostingView(rootView: view)
         return hosting.fittingSize

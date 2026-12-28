@@ -51,6 +51,9 @@ struct ConnectionSettingsView: View {
     @State private var browserHintVisible = false
     @State private var showingDisconnectConfirmation = false
     @FocusState private var focusedField: CredentialField?
+    /// False lets the content take its own height, so a test can check that
+    /// it fits the window.
+    var pinsHeight = true
     @AppStorage(MetricConfiguration.storageKey) private var metricConfigurationRaw = MetricConfiguration.default.encoded
 
     private enum CredentialField {
@@ -88,7 +91,7 @@ struct ConnectionSettingsView: View {
         .scaledFont(.body)
         .frame(
             width: (Self.windowWidth * textScale).rounded(),
-            height: (Self.windowHeight * textScale).rounded(),
+            height: pinsHeight ? (Self.windowHeight * textScale).rounded() : nil,
             alignment: .topLeading
         )
         .background(Palette.canvasWarm)
