@@ -209,7 +209,7 @@ struct AppearanceSettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Appearance")
                 .scaledFont(.title)
-            Text("Choose the theme, text size, notifications, and which stats show.")
+            Text("Choose the theme, text size, notifications, stats, and opening at login.")
                 .foregroundStyle(Palette.secondaryInk)
 
             // Three tabs instead of one stack: stacked, the window outgrew a
@@ -382,6 +382,8 @@ extension AppearanceSettingsView {
                     }
             }
             .padding(.top, 4)
+            LoginItemRow()
+                .padding(.top, 4)
             Spacer(minLength: 0)
         }
         .padding(16)

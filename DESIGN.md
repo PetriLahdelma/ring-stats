@@ -185,7 +185,11 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - When the battery request fails, the last reading stays and the row adds “Not updated” in Alert Text.
 - When the battery permission is missing, the row reads “Needs access” and the popover offers Enable Battery Access.
 - In Landscape, the battery glyph and primary battery text are pure white.
-- In the Ring Stats theme, Alert is permitted on the battery icon only below 20% or when the reading is unavailable; text follows the theme’s foreground hierarchy.
+- In the Ring Stats theme, Alert is permitted on the battery icon only below the chosen low battery level (20% by default) or when the reading is unavailable; text follows the theme’s foreground hierarchy.
+
+### Example
+- Before connecting, See an Example fills the popover with made-up values under the line "Example values, not your data". Connect stays the filled action; Close Example is text in the theme's action color.
+- The values are drawn by the popover only. They never reach the menu bar value, Shortcuts, or notifications, and starting a connection removes them.
 
 ### Action Buttons
 - A step's main action uses the primary style: Signal Blue fill with white text (about 8:1). Back and Cancel use the secondary style: a 1pt Signal Blue outline with Signal Blue text on the canvas (about 7:1).
@@ -203,6 +207,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - Uses three stacked full-width selection rows with persistent descriptions; the choices never compete for horizontal space.
 - The theme rows are one keyboard stop, like a macOS radio group: Tab reaches the group whatever the system Keyboard navigation setting, the arrow keys change the theme, and keyboard focus draws a 2pt Signal Blue ring 3pt outside the card with a 12pt corner. Each row is still its own VoiceOver button with a Selected state.
 - A stepped Text size slider sits below the theme choices, running from a small "Aa" to a large "Aa" as in macOS. Its three steps are Standard, Large, and Extra Large, and VoiceOver reads the step name. The two "Aa" labels show fixed sizes and do not scale.
+- Open at login sits last on the Look tab and again on setup's Connected step, off until the user turns it on. It shows what macOS reports. When macOS has it turned off or refuses the change, the caption says where to allow it in Alert Text; two caption lines are always reserved, so the window keeps its height.
 - Keeps both theme descriptions rendered at all times and uses a fixed 500×690pt content size (scaled by Text size), so switching themes or stats cannot resize the window.
 - Provides visibility toggles, native row reordering with a passive grip, boundary-aware nonvisual Move Up/Down accessibility actions, and a reset action for every metric. From the keyboard, the arrows select a row, Space shows or hides it, and Option-Up and Option-Down move it.
 - Every control in every window is reachable with Tab by default, without the system Keyboard navigation setting, and draws the Signal Blue focus ring only for keyboard focus.

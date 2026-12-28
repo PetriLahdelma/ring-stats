@@ -91,6 +91,7 @@ manual check** (implemented, not yet confirmed with assistive technology), or
 | Overflow | Hidden stats are discoverable | Verified (automated) plus hint | Edge fades from `MetricStripLayout.overflow`; VoiceOver hint "More stats are available by scrolling" |
 | Reduced motion | Reordering, settling, and status fades do not animate | Verified (automated) for reordering; Needs manual check for status fade and spinner | `reducedMotionReorderSettlementIsImmediate`; `RefreshStatusView` and `ScoreLoadingSpinner` read `accessibilityReduceMotion` |
 | VoiceOver labels | Each tile reads title, value, and state | Verified (automated) for label text; Needs manual check for reading order | `MetricGauge.accessibilityLabel` tests |
+| VoiceOver labels | Example values are never mistaken for the user's | Needs manual check | Each tile adds the value "Example", and the line "Example values, not your data" comes before the tiles |
 | VoiceOver status | Refresh status is readable and actionable | Needs manual check | `RefreshStatusView` is a button with the status as its label and "Refreshes the stats now" as its hint |
 | VoiceOver announcements | Reorder, copy, and connection success are announced | Needs manual check | `AccessibilityNotification.Announcement` in reorder, callback copy, diagnostics copy, and connection |
 | VoiceOver announcements | Refresh Now announces its result | Verified (automated) for text; Needs manual check in use | `explicitRefreshAnnouncesEveryOutcome`; posted after Refresh Now from either menu, never for background refreshes |

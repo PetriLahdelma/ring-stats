@@ -35,6 +35,49 @@ struct AppViewModelTests {
         #expect(model.state == .connected)
     }
 
+    @Test @MainActor func connectingReplacesTheExample() async {
+        let auth = AuthStub(configured: false, connected: false)
+        let real = HealthSnapshot(
+            readings: [.readiness: MetricReading(value: "72", detail: "Good", score: 72)],
+            battery: nil,
+            fetchedAt: Date(timeIntervalSince1970: 10_000)
+        )
+        let model = AppViewModel(
+            auth: auth,
+            api: SnapshotStub(results: [.success(real)]),
+            descriptor: OuraProvider.descriptor,
+            authorizationHandler: { _ in await auth.markConnected() },
+            checkConnectionOnInit: false
+        )
+        await model.updateConnectionState()
+        model.showExample()
+        #expect(model.isShowingExample)
+
+        await model.connect(clientID: "id", clientSecret: "secret", metrics: [.readiness])
+        #expect(!model.isShowingExample)
+        #expect(model.snapshot.readings[.readiness]?.value == "72")
+
+        // The example does not come back by itself after disconnecting.
+        await model.disconnect()
+        #expect(!model.isShowingExample)
+    }
+
+    @Test @MainActor func findingASavedConnectionDropsTheExample() async {
+        let model = AppViewModel(
+            auth: AuthStub(configured: true, connected: true),
+            api: SnapshotStub(results: []),
+            descriptor: OuraProvider.descriptor,
+            checkConnectionOnInit: false
+        )
+        // Opened in the moment before the saved connection is found.
+        model.showExample()
+        #expect(model.isShowingExample)
+        await model.updateConnectionState()
+        #expect(!model.isShowingExample)
+        await model.disconnect()
+        #expect(!model.isShowingExample)
+    }
+
     @Test @MainActor func enablingMetricWithinTTLFetchesExpandedMetricSet() async {
         let now = LockedClock(Date(timeIntervalSince1970: 11_000))
         let auth = AuthStub(configured: true, connected: true)

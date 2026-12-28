@@ -218,6 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             MenuPopoverView(
                 showConnection: { [weak self] in self?.showConnectionWindow() },
                 requestRefresh: { [weak self] in self?.refreshPopover(force: true) },
+                setExample: { [weak self] visible in self?.setExample(visible) },
                 showMenu: { [weak self] frame in self?.showOptionsMenu(below: frame) }
             )
             .environmentObject(model)
@@ -609,10 +610,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         prepareForWindowPresentation()
         if presentExistingWindow(connectionWindowController) { return }
 
-        let view = ConnectionSettingsView(onConnected: { [weak self] in
-            self?.connectionWindowController?.close()
-            self?.showPopoverAfterConnecting()
-        })
+        let view = ConnectionSettingsView(
+            onConnected: { [weak self] in
+                self?.connectionWindowController?.close()
+                self?.showPopoverFromWindow()
+            },
+            onShowExample: { [weak self] in
+                self?.connectionWindowController?.close()
+                self?.setExample(true)
+                self?.showPopoverFromWindow()
+            }
+        )
         .environmentObject(model)
         let controller = makeWindow(
             title: "\(model.descriptor.displayName) Connection",
@@ -623,9 +631,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         controller.window?.makeKeyAndOrderFront(self)
     }
 
-    /// Opens the popover under the status item so a new connection ends on
-    /// the user's first populated glance rather than a closed window.
-    private func showPopoverAfterConnecting() {
+    /// Shows or hides the example values, refitting the popover if it is open.
+    func setExample(_ visible: Bool) {
+        if visible {
+            model.showExample()
+        } else {
+            model.hideExample()
+        }
+        Task { [weak self] in self?.resizeVisiblePopoverToFit() }
+    }
+
+    /// Opens the popover under the status item so a new connection, or the
+    /// example, ends on a populated glance rather than a closed window.
+    private func showPopoverFromWindow() {
         guard let button = statusItem?.button, popoverPanel?.isVisible == false else { return }
         DispatchQueue.main.async { [weak self] in
             self?.togglePopover(relativeTo: button)

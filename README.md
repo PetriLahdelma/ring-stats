@@ -68,6 +68,7 @@ ring the Oura app syncs, with these limits:
 
 | Ring | Works | Notes |
 |---|---|---|
+| **Oura Ring 5** | Should work | Oura's API covers Gen3 and later rings, with an active Oura Membership. Untested by the maintainer, so please [report how it goes](https://github.com/PetriLahdelma/ring-stats/discussions/57). |
 | **Oura Ring 4** | Yes | API access needs an active Oura Membership. |
 | **Oura Ring Gen3** (Heritage and Horizon) | Yes | API access needs an active Oura Membership. |
 | **Oura Ring Gen2** | Should work | Oura exempts Gen2 rings bought before its membership launched from the membership requirement; Oura decides which. Stress and Resilience are Gen3-and-later features, so those two tiles stay empty; hide them in Appearance. Untested by the maintainer, so please report how it goes. |
@@ -87,8 +88,8 @@ app, so your health data travels from Oura to your Mac only, and Oura's
 one-time, two-minute step that the app walks you through:
 
 1. In the [Oura developer portal](https://developer.ouraring.com/applications),
-   create an application. Any name works. Gen3 and Ring 4 need an active
-   Oura Membership for API access.
+   create an application. Any name works. Gen3 and later rings need an
+   active Oura Membership for API access.
 2. Add this redirect URI exactly (use `localhost`, not `127.0.0.1`):
 
    ```text
