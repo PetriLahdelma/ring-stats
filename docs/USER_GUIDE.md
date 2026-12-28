@@ -64,7 +64,7 @@ icon.
 
 ## Appearance
 
-Three tabs: **Look** for the theme and text size, **Notifications** for the
+Three tabs: **Look** for the theme, text size, and opening at login, **Notifications** for the
 four switches, and **Stats** for which stats show, in what order, and what
 the menu bar shows. Tab reaches the tab bar; the Left and Right Arrow keys
 change the tab.
@@ -72,7 +72,7 @@ change the tab.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/guide/appearance-dark.png">
-    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice and text size slider" width="500">
+    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice, text size slider, and the Open at login switch" width="500">
   </picture>
 </p>
 <p align="center">
@@ -94,6 +94,10 @@ change the tab.
   gradient behind black gauges. All three show the same information.
 - **Text size.** Standard, Large, or Extra Large. It scales the type and the
   tiles everywhere in the app, independent of any macOS setting.
+- **Open at login.** Off by default. Notifications and background updates
+  work only while Ring Stats is open, so turn this on to keep them after a
+  restart. If you have turned Ring Stats off in System Settings, General,
+  Login Items, allow it there.
 - **Notifications.** All off by default; macOS asks you to allow them the
   first time you turn one on. **Low battery alert** notifies you once when
   the ring drops below the level you choose (10% to 30%, 20% by default), and
@@ -143,7 +147,8 @@ walks you through it the first time, in two steps.
    shows an error instead, the usual cause is a redirect URI that does not
    match step 1 exactly.
 
-Then **Connected**: choose **Show My Stats** and the popover fills in. Today's
+Then **Connected**: turn on **Open at login** if you want the icon back after
+a restart. Choose **Show My Stats** and the popover fills in. Today's
 scores appear once your ring has synced with the Oura app, usually after you
 wake up; until then the tiles say **Not published** and the status line says
 so.

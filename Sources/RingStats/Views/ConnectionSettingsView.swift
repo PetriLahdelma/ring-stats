@@ -278,6 +278,7 @@ struct ConnectionSettingsView: View {
                 .scaledFont(.caption)
                 .foregroundStyle(Palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
+            LoginItemRow()
             // Ring Stats keeps no telemetry; this thread is the only measure
             // of whether it earns its place.
             Link(destination: Self.checkInDiscussion) {

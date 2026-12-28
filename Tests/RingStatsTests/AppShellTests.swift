@@ -276,9 +276,9 @@ struct AppShellTests {
         connected.showConnectionWindow()
         defer { NSApp.windows.forEach { $0.close() } }
         let expected: [(String, NSWindowController?, Int)] = [
-            // Tab bar, theme group, text size: the Look tab the window opens
-            // on. The other tabs are counted in `tabReachesEveryAppearanceTab`.
-            ("Appearance", connected.appearanceWindowController, 3),
+            // Tab bar, theme group, text size, open at login: the Look tab the
+            // window opens on. The other tabs are counted in `tabReachesEveryAppearanceTab`.
+            ("Appearance", connected.appearanceWindowController, 4),
             // GitHub, Privacy, Releases.
             ("About", connected.aboutWindowController, 3),
             // Refresh Report, Copy, Save.
@@ -304,8 +304,8 @@ struct AppShellTests {
     @Test func tabReachesEveryAppearanceTab() async throws {
         let model = await delegate().model
         let expected: [(AppearanceTab, Int)] = [
-            // Tab bar, theme group, text size.
-            (.look, 3),
+            // Tab bar, theme group, text size, open at login.
+            (.look, 4),
             // Tab bar, four switches (the pickers appear once a switch is on).
             (.notifications, 5),
             // Tab bar, Reset, stats list, menu bar value.

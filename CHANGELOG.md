@@ -5,6 +5,12 @@ versioned GitHub releases and annotated tags for new releases.
 
 ## Unreleased
 
+### Added
+
+- Open at login, off by default, in Appearance and on the last setup step.
+  Without it, the icon, the notifications, and the background refresh stay
+  off after a restart until you open the app.
+
 ### Changed
 
 - The setup window says that Gen3 and later rings need an Oura Membership,

@@ -53,6 +53,7 @@ dashboard.
   hours hold notifications, a charge-before-bed suggestion projects today's
   drain to the morning, and an opt-in "scores are in" notification turns the
   morning sync into a push.
+- Open at login, off by default, offered at the end of setup.
 - Exclusive loopback sign-in listener and local-path-free release provenance.
 - Oura sandbox test, and research on which other rings Ring Stats could
   support ([research/RING_PROVIDERS.md](research/RING_PROVIDERS.md)).
