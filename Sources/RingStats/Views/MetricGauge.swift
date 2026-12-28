@@ -333,6 +333,14 @@ struct BatteryStatusIcon: View {
     let charging: Bool
     let theme: AppTheme
     @Environment(\.textScale) private var textScale
+    @AppStorage(LowBatteryPreference.thresholdKey) private var storedThreshold = LowBatteryAlert.threshold
+
+    /// Whether the icon warns. It uses the level the user chose for the low
+    /// battery alert, so the icon, the alert, and the menu bar agree on "low".
+    static func isLow(_ level: Int?, storedThreshold: Int) -> Bool {
+        guard let level else { return true }
+        return level < LowBatteryPreference.resolvedThreshold(storedThreshold)
+    }
 
     private var symbolName: String {
         guard let level else { return "battery.0" }
@@ -350,8 +358,7 @@ struct BatteryStatusIcon: View {
         // Alert red is too light for 3:1 on the pastel foil, so Holographic
         // uses its darker text red for the icon too.
         let low = theme == .holographic ? theme.alert : Palette.alert
-        guard let level else { return low }
-        return level < 20 ? low : theme.action
+        return Self.isLow(level, storedThreshold: storedThreshold) ? low : theme.action
     }
 
     var body: some View {

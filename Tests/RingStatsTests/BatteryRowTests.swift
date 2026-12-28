@@ -30,6 +30,17 @@ struct BatteryRowTests {
             == "Battery 100%, Charged")
     }
 
+    @Test func theIconWarnsBelowTheChosenLevel() {
+        #expect(BatteryStatusIcon.isLow(25, storedThreshold: 30))
+        #expect(!BatteryStatusIcon.isLow(30, storedThreshold: 30))
+        #expect(!BatteryStatusIcon.isLow(15, storedThreshold: 10))
+        // A level the picker does not offer falls back to the default, 20%.
+        #expect(BatteryStatusIcon.isLow(19, storedThreshold: 0))
+        #expect(!BatteryStatusIcon.isLow(20, storedThreshold: 0))
+        // An unknown level warns, whatever the choice.
+        #expect(BatteryStatusIcon.isLow(nil, storedThreshold: 10))
+    }
+
     @Test func missingReadingsStillExplainThemselves() {
         #expect(row(nil).accessibilityDescription == "Battery, Unavailable")
         #expect(row(nil, needsPermission: true).accessibilityDescription == "Battery, Needs access")

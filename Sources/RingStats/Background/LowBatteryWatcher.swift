@@ -71,8 +71,12 @@ enum LowBatteryPreference {
     }
 
     static var threshold: Int {
-        let stored = UserDefaults.standard.integer(forKey: thresholdKey)
-        return LowBatteryAlert.thresholds.contains(stored) ? stored : LowBatteryAlert.threshold
+        resolvedThreshold(UserDefaults.standard.integer(forKey: thresholdKey))
+    }
+
+    /// A stored level when it is one the picker offers, else the default.
+    static func resolvedThreshold(_ stored: Int) -> Int {
+        LowBatteryAlert.thresholds.contains(stored) ? stored : LowBatteryAlert.threshold
     }
 
     static var quietHours: QuietHours? {

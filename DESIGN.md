@@ -185,7 +185,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - When the battery request fails, the last reading stays and the row adds “Not updated” in Alert Text.
 - When the battery permission is missing, the row reads “Needs access” and the popover offers Enable Battery Access.
 - In Landscape, the battery glyph and primary battery text are pure white.
-- In the Ring Stats theme, Alert is permitted on the battery icon only below 20% or when the reading is unavailable; text follows the theme’s foreground hierarchy.
+- In the Ring Stats theme, Alert is permitted on the battery icon only below the chosen low battery level (20% by default) or when the reading is unavailable; text follows the theme’s foreground hierarchy.
 
 ### Action Buttons
 - A step's main action uses the primary style: Signal Blue fill with white text (about 8:1). Back and Cancel use the secondary style: a 1pt Signal Blue outline with Signal Blue text on the canvas (about 7:1).

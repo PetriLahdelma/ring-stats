@@ -31,7 +31,8 @@ closes the popover; so does clicking anywhere else.
   Sleep, Activity, Heart rate, Stress, and Resilience. Each shows today's
   value and a short detail line. The gauge color follows Oura's score bands.
 - **Ring battery.** The last battery level the Oura app reported, and whether
-  the ring was charging.
+  the ring was charging. The icon turns red below the low battery level you
+  chose in [Appearance](#appearance), 20% unless you change it.
 - **Status line.** When the data was last updated, for example "Updated 2m
   ago". It is a button: click it to refresh.
 - **☰ button.** Opens [the menu](#the-menu).
@@ -134,7 +135,7 @@ walks you through it the first time, in two steps.
    http://localhost:43828/oauth/callback
    ```
 
-   Gen3 and Ring 4 need an active Oura Membership for API access.
+   Gen3 and later rings need an active Oura Membership for API access.
 2. **Enter the credentials.** Open the application in the portal and paste
    its Client ID and Client Secret. They go into your Mac's Keychain and
    nowhere else. Your browser opens so you can approve access; Ring Stats

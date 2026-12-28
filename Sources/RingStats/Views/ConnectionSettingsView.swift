@@ -146,7 +146,7 @@ struct ConnectionSettingsView: View {
             Text("Give it any name and website, and paste this as its redirect URI:")
                 .fixedSize(horizontal: false, vertical: true)
             callbackURLRow
-            Text("Use localhost, not 127.0.0.1. Ring Stats listens for this address on this Mac only, during sign-in. Gen3 and Ring 4 need an active \(model.descriptor.displayName) Membership for API access.")
+            Text("Use localhost, not 127.0.0.1. Ring Stats listens for this address on this Mac only, during sign-in. Gen3 and later rings need an active \(model.descriptor.displayName) Membership for API access.")
                 .scaledFont(.caption)
                 .foregroundStyle(Palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)

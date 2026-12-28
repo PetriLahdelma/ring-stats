@@ -5,6 +5,16 @@ versioned GitHub releases and annotated tags for new releases.
 
 ## Unreleased
 
+### Changed
+
+- The setup window says that Gen3 and later rings need an Oura Membership,
+  instead of stopping at Ring 4, and the README lists Oura Ring 5.
+
+### Fixed
+
+- The battery icon turns red below the low battery level you chose, instead
+  of always below 20%.
+
 ## 1.4.2 (2026-11-03)
 
 ### Added
