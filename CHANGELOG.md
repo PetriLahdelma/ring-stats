@@ -22,7 +22,7 @@ versioned GitHub releases and annotated tags for new releases.
 ### Fixed
 
 - The battery icon turns red below the low battery level you chose, instead
-  of always below 20%.
+  of always below 20%. In the Landscape theme it stays white, as before.
 
 ## 1.4.2 (2026-11-03)
 

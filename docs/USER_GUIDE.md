@@ -32,7 +32,8 @@ closes the popover; so does clicking anywhere else.
   value and a short detail line. The gauge color follows Oura's score bands.
 - **Ring battery.** The last battery level the Oura app reported, and whether
   the ring was charging. The icon turns red below the low battery level you
-  chose in [Appearance](#appearance), 20% unless you change it.
+  chose in [Appearance](#appearance), 20% unless you change it. In the
+  Landscape theme it stays white.
 - **Status line.** When the data was last updated, for example "Updated 2m
   ago". It is a button: click it to refresh.
 - **☰ button.** Opens [the menu](#the-menu).
@@ -68,15 +69,15 @@ icon.
 
 ## Appearance
 
-Three tabs: **Look** for the theme, text size, and opening at login, **Notifications** for the
-four switches, and **Stats** for which stats show, in what order, and what
-the menu bar shows. Tab reaches the tab bar; the Left and Right Arrow keys
-change the tab.
+Three tabs: **Look** for the theme, text size, and opening at login,
+**Notifications** for the four switches, and **Stats** for which stats show,
+in what order, and what the menu bar shows. Tab reaches the tab bar; the Left
+and Right Arrow keys change the tab.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/guide/appearance-dark.png">
-    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice, text size slider, and the Open at login switch" width="500">
+    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice and text size slider" width="500">
   </picture>
 </p>
 <p align="center">
