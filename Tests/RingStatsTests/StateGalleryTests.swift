@@ -50,7 +50,7 @@ struct StateGalleryTests {
     @Test func everyTextSizeRendersWithinBounds() async throws {
         let gallery = try GalleryWriter(subdirectory: "text-size")
         for textSize in TextSizePreference.allCases {
-            for state in [GalleryState.connected, .partialFailure, .resilienceAndLowBattery] {
+            for state in [GalleryState.connected, .example, .partialFailure, .resilienceAndLowBattery] {
                 for theme in AppTheme.allCases {
                     for width in [PopoverLayout.minimumWidth, PopoverLayout.maximumWidth] {
                         let render = try await GalleryFixture(state: state, theme: theme, textSize: textSize)
@@ -97,7 +97,7 @@ struct StateGalleryTests {
                 ("diagnostics", AnyView(DiagnosticsView().environmentObject(model)), DiagnosticsView.baseSize.height),
             ] + ConnectionStep.allCases.map { step in
                 ("connection-\(step.rawValue)",
-                 AnyView(ConnectionSettingsView(initialStep: step).environmentObject(model)),
+                 AnyView(ConnectionSettingsView(initialStep: step, onShowExample: {}).environmentObject(model)),
                  ConnectionSettingsView.windowHeight)
             }
             for (name, view, fixedHeight) in windows {
@@ -207,7 +207,7 @@ struct StateGalleryTests {
                 checkConnectionOnInit: false
             )
             await model.updateConnectionState()
-            let view = ConnectionSettingsView(initialStep: step).environmentObject(model)
+            let view = ConnectionSettingsView(initialStep: step, onShowExample: {}).environmentObject(model)
             let render = try GalleryRender(view: view, width: ConnectionSettingsView.windowWidth)
             try gallery.add(render, name: "connection-\(step.rawValue)")
             #expect(render.size.height <= ConnectionSettingsView.windowHeight, "\(step) is taller than its window")
@@ -223,6 +223,8 @@ struct StateGalleryTests {
 
 enum GalleryState: String, CaseIterable {
     case disconnected
+    /// Not connected, with the example values shown.
+    case example
     case connected
     case refreshing
     case partialFailure = "partial-failure"
@@ -268,7 +270,7 @@ struct GalleryFixture {
         let full = Self.snapshot(metrics: metrics, at: now, lowBattery: false)
         let earlier = Self.snapshot(metrics: metrics, at: now.addingTimeInterval(-3_600), lowBattery: false)
         switch state {
-        case .disconnected:
+        case .disconnected, .example:
             model = AppViewModel(
                 auth: AuthStub(configured: false, connected: false),
                 api: SnapshotStub(results: []),
@@ -277,6 +279,7 @@ struct GalleryFixture {
                 checkConnectionOnInit: false
             )
             await model.updateConnectionState()
+            if state == .example { model.showExample() }
         case .connected, .keyboardFocus, .menuFocus:
             model = try await Self.connected(results: [.success(full)], metrics: metrics, now: now)
         case .refreshing:

@@ -9,6 +9,14 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var state = AppState.unconfigured
     @Published var errorMessage: String?
     @Published private(set) var lastRefreshOutcome = RefreshOutcome.none
+    @Published private var exampleRequested = false
+
+    /// Whether the popover shows made-up values, for someone who has not
+    /// connected yet. `snapshot` stays empty; real data always wins.
+    var isShowingExample: Bool { exampleRequested && !connected && !snapshot.hasData }
+
+    func showExample() { exampleRequested = !connected }
+    func hideExample() { exampleRequested = false }
 
     var connected: Bool { state.isConnected }
     var configured: Bool { state.isConfigured }
@@ -275,6 +283,7 @@ final class AppViewModel: ObservableObject {
         generation: UInt64
     ) async {
         guard operationIsCurrent(generation) else { return }
+        exampleRequested = false
         state = .authorizing
         do {
             try await prepare()

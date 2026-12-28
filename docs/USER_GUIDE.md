@@ -47,6 +47,10 @@ by the permissions you granted; click **Enable … Access** under the stats to
 grant it, or choose **Reauthorize Permissions** from the menu, which does the
 same.
 
+Before you connect, **See an Example** fills the popover with made-up values,
+labeled "Example values, not your data". **Close Example** or connecting
+removes them.
+
 ## The menu
 
 Open it from the ☰ button in the popover, or by right-clicking the menu-bar

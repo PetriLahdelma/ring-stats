@@ -39,6 +39,9 @@ struct ConnectionSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
     let onConnected: () -> Void
+    /// Opens the popover with example values. Without it, the first step does
+    /// not offer them.
+    let onShowExample: (() -> Void)?
     @State private var step: ConnectionStep?
     @State private var clientID = ""
     @State private var clientSecret = ""
@@ -61,9 +64,14 @@ struct ConnectionSettingsView: View {
 
     /// - Parameter initialStep: Starts onboarding at a given step. Used for the
     ///   state gallery; the app lets the model decide.
-    init(initialStep: ConnectionStep? = nil, onConnected: @escaping () -> Void = {}) {
+    init(
+        initialStep: ConnectionStep? = nil,
+        onConnected: @escaping () -> Void = {},
+        onShowExample: (() -> Void)? = nil
+    ) {
         _step = State(initialValue: initialStep)
         self.onConnected = onConnected
+        self.onShowExample = onShowExample
     }
 
     var body: some View {
@@ -151,7 +159,18 @@ struct ConnectionSettingsView: View {
                 .foregroundStyle(Palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            navigation(back: nil, next: .enterCredentials, nextTitle: "I Have Created It")
+            HStack {
+                if let onShowExample, !model.configured {
+                    Button("See an Example", action: onShowExample)
+                        .buttonStyle(.secondaryAction)
+                        .keyboardActivatable(action: onShowExample)
+                }
+                Spacer()
+                Button("I Have Created It") { step = .enterCredentials }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.primaryAction)
+                    .keyboardActivatable { step = .enterCredentials }
+            }
         }
     }
 
@@ -302,21 +321,6 @@ struct ConnectionSettingsView: View {
         step = nil
         dismiss()
         onConnected()
-    }
-
-    private func navigation(back: ConnectionStep?, next: ConnectionStep, nextTitle: String) -> some View {
-        HStack {
-            if let back {
-                Button("Back") { step = back }
-                    .buttonStyle(.secondaryAction)
-                    .keyboardActivatable { step = back }
-            }
-            Spacer()
-            Button(nextTitle) { step = next }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.primaryAction)
-                .keyboardActivatable { step = next }
-        }
     }
 
     private func copyCallbackURL() {

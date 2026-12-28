@@ -10,6 +10,9 @@ versioned GitHub releases and annotated tags for new releases.
 - Open at login, off by default, in Appearance and on the last setup step.
   Without it, the icon, the notifications, and the background refresh stay
   off after a restart until you open the app.
+- **See an Example**, on the first setup step and in the popover before you
+  connect, fills the popover with made-up values, labeled as such, so you can
+  try the app before creating an Oura developer app.
 
 ### Changed
 

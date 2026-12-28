@@ -187,6 +187,10 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - In Landscape, the battery glyph and primary battery text are pure white.
 - In the Ring Stats theme, Alert is permitted on the battery icon only below the chosen low battery level (20% by default) or when the reading is unavailable; text follows the theme’s foreground hierarchy.
 
+### Example
+- Before connecting, See an Example fills the popover with made-up values under the line "Example values, not your data". Connect stays the filled action; Close Example is text in the theme's action color.
+- The values are drawn by the popover only. They never reach the menu bar value, Shortcuts, or notifications, and starting a connection removes them.
+
 ### Action Buttons
 - A step's main action uses the primary style: Signal Blue fill with white text (about 8:1). Back and Cancel use the secondary style: a 1pt Signal Blue outline with Signal Blue text on the canvas (about 7:1).
 - In the popover, Connect and the "Enable … Access" button use the themed action style: filled with the theme's action color (Signal Blue, white, or Holographic Ink) and text in `actionLabel`. The popover panel is never the key window, so the system prominent style drew them grey, as if disabled.

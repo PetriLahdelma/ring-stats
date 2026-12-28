@@ -295,8 +295,9 @@ struct AppShellTests {
         let setup = await delegate(connected: false)
         setup.showConnectionWindow()
         let window = try #require(setup.connectionWindowController?.window)
-        // Open Oura developer portal, Copy callback URL, I Have Created It.
-        #expect(await tabStops(in: window, expecting: 3).count == 3)
+        // Open Oura developer portal, Copy callback URL, See an Example,
+        // I Have Created It.
+        #expect(await tabStops(in: window, expecting: 4).count == 4)
     }
 
     /// Every control on each Appearance tab is a Tab stop, with the system
@@ -330,6 +331,18 @@ struct AppShellTests {
         #expect(AppTheme.holographic.neighbor(-1) == .landscape)
         #expect(AppTheme.ringStats.neighbor(-1) == nil)
         #expect(AppTheme.holographic.neighbor(1) == nil)
+    }
+
+    /// The example is drawn by the popover only: nothing that reads the
+    /// model's snapshot can take it for the user's data.
+    @Test func theExampleNeverEntersTheModel() async {
+        let delegate = await delegate(connected: false)
+        delegate.setExample(true)
+        #expect(delegate.model.isShowingExample)
+        #expect(delegate.model.snapshot == .empty)
+        #expect(MenuBarValuePreference.readiness.text(for: delegate.model.snapshot) == nil)
+        delegate.setExample(false)
+        #expect(!delegate.model.isShowingExample)
     }
 
     @Test func escapeClosesThePopover() async throws {
