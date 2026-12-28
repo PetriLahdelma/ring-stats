@@ -77,7 +77,7 @@ and Right Arrow keys change the tab.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/guide/appearance-dark.png">
-    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice and text size slider" width="500">
+    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice, text size slider, and the Open at login switch" width="500">
   </picture>
 </p>
 <p align="center">
