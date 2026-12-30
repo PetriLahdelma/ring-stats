@@ -128,7 +128,7 @@ struct ShortcutAnswersTests {
     @Test func failureMessagesCarryNoValues() {
         let failures: [ShortcutFailure] = [
             .notConnected, .authorizationExpired, .needsAccess(.stress), .needsBatteryAccess,
-            .noData(.sleep), .unavailable(.readiness), .batteryUnavailable,
+            .noData(.sleep), .unavailable(.readiness), .batteryUnavailable, .batteryNotReported,
         ]
         for failure in failures {
             let hasDigit = failure.message(provider: "Oura").contains { $0.isNumber }

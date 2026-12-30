@@ -56,7 +56,7 @@ final class AppViewModel: ObservableObject {
     private(set) var waitingOperationCount = 0
 
     convenience init() {
-        self.init(provider: ProviderRegistry.makeDefault())
+        self.init(provider: ProviderRegistry.selected.make())
     }
 
     convenience init(provider: any HealthProvider) {
