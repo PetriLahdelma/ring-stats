@@ -5,8 +5,8 @@
 #   brew install --cask PetriLahdelma/ring-stats/ring-stats
 # Update version and sha256 for each release (shasum -a 256 Ring-Stats-<v>.dmg).
 cask "ring-stats" do
-  version "1.4.2"
-  sha256 "30c15627430ef1482ce9d39253eb7839fe3d2d778425d68e278f62c6df6cdda1"
+  version "1.5.0"
+  sha256 "fd2073a2cf8c5a7f97a62a8862265fe107a390814ddb3103f387a45c54cb2f75"
 
   url "https://github.com/PetriLahdelma/ring-stats/releases/download/v#{version}/Ring-Stats-#{version}.dmg"
   name "Ring Stats"
