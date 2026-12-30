@@ -5,6 +5,27 @@ versioned GitHub releases and annotated tags for new releases.
 
 ## Unreleased
 
+## 1.5.0 (2026-12-30)
+
+### Added
+
+- Open at login, off by default, in Appearance and on the last setup step.
+  Without it, the icon, the notifications, and the background refresh stay
+  off after a restart until you open the app.
+- **See an Example**, on the first setup step and in the popover before you
+  connect, fills the popover with made-up values, labeled as such, so you can
+  try the app before creating an Oura developer app.
+
+### Changed
+
+- The setup window says that Gen3 and later rings need an Oura Membership,
+  instead of stopping at Ring 4, and the README lists Oura Ring 5.
+
+### Fixed
+
+- The battery icon turns red below the low battery level you chose, instead
+  of always below 20%. In the Landscape theme it stays white, as before.
+
 ## 1.4.2 (2026-11-03)
 
 ### Added

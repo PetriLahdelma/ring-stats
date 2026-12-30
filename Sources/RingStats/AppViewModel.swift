@@ -9,6 +9,14 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var state = AppState.unconfigured
     @Published var errorMessage: String?
     @Published private(set) var lastRefreshOutcome = RefreshOutcome.none
+    @Published private var exampleRequested = false
+
+    /// Whether the popover shows made-up values, for someone who has not
+    /// connected yet. `snapshot` stays empty; real data always wins.
+    var isShowingExample: Bool { exampleRequested && !connected && !snapshot.hasData }
+
+    func showExample() { exampleRequested = !connected }
+    func hideExample() { exampleRequested = false }
 
     var connected: Bool { state.isConnected }
     var configured: Bool { state.isConfigured }
@@ -87,6 +95,9 @@ final class AppViewModel: ObservableObject {
         }
         let configured = await auth.isConfigured
         let connected = await auth.isConnected
+        // The example can be opened before a saved connection is found; it
+        // must not return when that connection ends.
+        if connected { exampleRequested = false }
         // An expired authorization has already cleared its token, so it
         // would read as merely configured; keep the more useful state.
         if state == .authorizationExpired, !connected { return }
@@ -275,6 +286,7 @@ final class AppViewModel: ObservableObject {
         generation: UInt64
     ) async {
         guard operationIsCurrent(generation) else { return }
+        exampleRequested = false
         state = .authorizing
         do {
             try await prepare()

@@ -9,6 +9,8 @@ struct MenuPopoverView: View {
     let showConnection: () -> Void
     /// Runs a refresh now; the status line calls it.
     var requestRefresh: () -> Void = {}
+    /// Shows or hides the example values offered before connecting.
+    var setExample: (Bool) -> Void = { _ in }
     /// Draws the keyboard focus ring on this tile without real focus, for the
     /// state gallery.
     var previewFocusRing: Metric?
@@ -37,6 +39,11 @@ struct MenuPopoverView: View {
     /// Bumped to scroll a tile into view when focus itself does not change,
     /// such as after a keyboard move of the focused tile.
     @State private var scrollRequest = (metric: Metric?.none, id: 0)
+
+    /// What the tiles and battery row draw: the user's data, or the example.
+    private var snapshot: HealthSnapshot {
+        model.isShowingExample ? ExampleSnapshot.make() : model.snapshot
+    }
 
     private var theme: AppTheme {
         AppTheme.resolve(selectedThemeRaw)
@@ -319,6 +326,21 @@ struct MenuPopoverView: View {
             .accessibilityAction { openOptionsMenu() }
     }
 
+    /// A quiet action beside a filled one: text in the theme's action color.
+    private func textButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .scaledFont(.body, weight: .medium)
+                .lineLimit(1)
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(theme.action)
+        .linkCursor(true)
+        .keyboardActivatable(theme: theme, action: action)
+    }
+
     private func openOptionsMenu() {
         let frame = menuButtonFrame
         // Leave the gesture or key callback before the menu's tracking loop.
@@ -327,12 +349,17 @@ struct MenuPopoverView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            if model.connected || model.snapshot.hasData {
+            if model.connected || model.snapshot.hasData || model.isShowingExample {
+                if model.isShowingExample {
+                    Text("Example values, not your data")
+                        .scaledFont(size: 12, weight: .semibold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 ScrollViewReader { scroller in
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: stripLayout.spacing) {
                         ForEach(displayedMetrics) { metric in
-                            let reading = model.snapshot.readings[metric]
+                            let reading = snapshot.readings[metric]
                             let isDragging = reorderSession?.source == metric
                             let showsFocusRing = previewFocusRing == metric
                                 || (focusRingVisible && focusedMetric == metric && reorderSession == nil)
@@ -343,6 +370,7 @@ struct MenuPopoverView: View {
                                 pending: Self.metricIsPending(reading: reading, loading: model.loading),
                                 theme: theme
                             )
+                            .accessibilityValue(model.isShowingExample ? "Example" : "")
                             .contentShape(Rectangle())
                             // "Retry" in the tile is the action: a tap refreshes.
                             .simultaneousGesture(TapGesture().onEnded { if offersRetry { requestRefresh() } })
@@ -447,6 +475,15 @@ struct MenuPopoverView: View {
                         .frame(width: PopoverLayout.captionWidth * textScale, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if model.isShowingExample {
+                    HStack(spacing: 14) {
+                        Button("Connect", action: showConnection)
+                            .buttonStyle(.themedAction(theme))
+                            .keyboardActivatable(theme: theme, action: showConnection)
+                        textButton("Close Example") { setExample(false) }
+                        Spacer(minLength: 0)
+                    }
+                }
                 if hasMissingPermissions {
                     Button {
                         Task { await model.reauthorize(metrics: Set(metricConfiguration.visibleMetrics)) }
@@ -468,7 +505,7 @@ struct MenuPopoverView: View {
                 HStack {
                     if model.descriptor.capabilities.reportsBattery {
                         BatteryRow(
-                            battery: model.snapshot.battery,
+                            battery: snapshot.battery,
                             loading: model.loading,
                             stale: model.snapshot.batteryIsStale,
                             staleSince: model.snapshot.batteryFetchedAt,
@@ -493,6 +530,9 @@ struct MenuPopoverView: View {
                     Button("Connect", action: showConnection)
                         .buttonStyle(.themedAction(theme))
                         .keyboardActivatable(theme: theme, action: showConnection)
+                    if model.state != .authorizing {
+                        textButton("See an Example") { setExample(true) }
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: 132)
                 HStack {

@@ -31,7 +31,9 @@ closes the popover; so does clicking anywhere else.
   Sleep, Activity, Heart rate, Stress, and Resilience. Each shows today's
   value and a short detail line. The gauge color follows Oura's score bands.
 - **Ring battery.** The last battery level the Oura app reported, and whether
-  the ring was charging.
+  the ring was charging. The icon turns red below the low battery level you
+  chose in [Appearance](#appearance), 20% unless you change it. In the
+  Landscape theme it stays white.
 - **Status line.** When the data was last updated, for example "Updated 2m
   ago". It is a button: click it to refresh.
 - **☰ button.** Opens [the menu](#the-menu).
@@ -45,6 +47,10 @@ so under the stats. A tile says **Needs access** when the stat is not covered
 by the permissions you granted; click **Enable … Access** under the stats to
 grant it, or choose **Reauthorize Permissions** from the menu, which does the
 same.
+
+Before you connect, **See an Example** fills the popover with made-up values,
+labeled "Example values, not your data". **Close Example** or connecting
+removes them.
 
 ## The menu
 
@@ -63,15 +69,15 @@ icon.
 
 ## Appearance
 
-Three tabs: **Look** for the theme and text size, **Notifications** for the
-four switches, and **Stats** for which stats show, in what order, and what
-the menu bar shows. Tab reaches the tab bar; the Left and Right Arrow keys
-change the tab.
+Three tabs: **Look** for the theme, text size, and opening at login,
+**Notifications** for the four switches, and **Stats** for which stats show,
+in what order, and what the menu bar shows. Tab reaches the tab bar; the Left
+and Right Arrow keys change the tab.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/guide/appearance-dark.png">
-    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice and text size slider" width="500">
+    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice, text size slider, and the Open at login switch" width="500">
   </picture>
 </p>
 <p align="center">
@@ -93,6 +99,10 @@ change the tab.
   gradient behind black gauges. All three show the same information.
 - **Text size.** Standard, Large, or Extra Large. It scales the type and the
   tiles everywhere in the app, independent of any macOS setting.
+- **Open at login.** Off by default. Notifications and background updates
+  work only while Ring Stats is open, so turn this on to keep them after a
+  restart. If you have turned Ring Stats off in System Settings, General,
+  Login Items, allow it there.
 - **Notifications.** All off by default; macOS asks you to allow them the
   first time you turn one on. **Low battery alert** notifies you once when
   the ring drops below the level you choose (10% to 30%, 20% by default), and
@@ -134,7 +144,7 @@ walks you through it the first time, in two steps.
    http://localhost:43828/oauth/callback
    ```
 
-   Gen3 and Ring 4 need an active Oura Membership for API access.
+   Gen3 and later rings need an active Oura Membership for API access.
 2. **Enter the credentials.** Open the application in the portal and paste
    its Client ID and Client Secret. They go into your Mac's Keychain and
    nowhere else. Your browser opens so you can approve access; Ring Stats
@@ -142,7 +152,8 @@ walks you through it the first time, in two steps.
    shows an error instead, the usual cause is a redirect URI that does not
    match step 1 exactly.
 
-Then **Connected**: choose **Show My Stats** and the popover fills in. Today's
+Then **Connected**: turn on **Open at login** if you want the icon back after
+a restart. Choose **Show My Stats** and the popover fills in. Today's
 scores appear once your ring has synced with the Oura app, usually after you
 wake up; until then the tiles say **Not published** and the status line says
 so.

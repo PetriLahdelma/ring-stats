@@ -276,9 +276,9 @@ struct AppShellTests {
         connected.showConnectionWindow()
         defer { NSApp.windows.forEach { $0.close() } }
         let expected: [(String, NSWindowController?, Int)] = [
-            // Tab bar, theme group, text size: the Look tab the window opens
-            // on. The other tabs are counted in `tabReachesEveryAppearanceTab`.
-            ("Appearance", connected.appearanceWindowController, 3),
+            // Tab bar, theme group, text size, open at login: the Look tab the
+            // window opens on. The other tabs are counted in `tabReachesEveryAppearanceTab`.
+            ("Appearance", connected.appearanceWindowController, 4),
             // GitHub, Privacy, Releases.
             ("About", connected.aboutWindowController, 3),
             // Refresh Report, Copy, Save.
@@ -295,8 +295,9 @@ struct AppShellTests {
         let setup = await delegate(connected: false)
         setup.showConnectionWindow()
         let window = try #require(setup.connectionWindowController?.window)
-        // Open Oura developer portal, Copy callback URL, I Have Created It.
-        #expect(await tabStops(in: window, expecting: 3).count == 3)
+        // Open Oura developer portal, Copy callback URL, See an Example,
+        // I Have Created It.
+        #expect(await tabStops(in: window, expecting: 4).count == 4)
     }
 
     /// Every control on each Appearance tab is a Tab stop, with the system
@@ -304,8 +305,8 @@ struct AppShellTests {
     @Test func tabReachesEveryAppearanceTab() async throws {
         let model = await delegate().model
         let expected: [(AppearanceTab, Int)] = [
-            // Tab bar, theme group, text size.
-            (.look, 3),
+            // Tab bar, theme group, text size, open at login.
+            (.look, 4),
             // Tab bar, four switches (the pickers appear once a switch is on).
             (.notifications, 5),
             // Tab bar, Reset, stats list, menu bar value.
@@ -330,6 +331,18 @@ struct AppShellTests {
         #expect(AppTheme.holographic.neighbor(-1) == .landscape)
         #expect(AppTheme.ringStats.neighbor(-1) == nil)
         #expect(AppTheme.holographic.neighbor(1) == nil)
+    }
+
+    /// The example is drawn by the popover only: nothing that reads the
+    /// model's snapshot can take it for the user's data.
+    @Test func theExampleNeverEntersTheModel() async {
+        let delegate = await delegate(connected: false)
+        delegate.setExample(true)
+        #expect(delegate.model.isShowingExample)
+        #expect(delegate.model.snapshot == .empty)
+        #expect(MenuBarValuePreference.readiness.text(for: delegate.model.snapshot) == nil)
+        delegate.setExample(false)
+        #expect(!delegate.model.isShowingExample)
     }
 
     @Test func escapeClosesThePopover() async throws {

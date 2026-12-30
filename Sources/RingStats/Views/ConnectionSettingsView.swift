@@ -39,6 +39,9 @@ struct ConnectionSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
     let onConnected: () -> Void
+    /// Opens the popover with example values. Without it, the first step does
+    /// not offer them.
+    let onShowExample: (() -> Void)?
     @State private var step: ConnectionStep?
     @State private var clientID = ""
     @State private var clientSecret = ""
@@ -48,6 +51,9 @@ struct ConnectionSettingsView: View {
     @State private var browserHintVisible = false
     @State private var showingDisconnectConfirmation = false
     @FocusState private var focusedField: CredentialField?
+    /// False lets the content take its own height, so a test can check that
+    /// it fits the window.
+    var pinsHeight = true
     @AppStorage(MetricConfiguration.storageKey) private var metricConfigurationRaw = MetricConfiguration.default.encoded
 
     private enum CredentialField {
@@ -61,9 +67,14 @@ struct ConnectionSettingsView: View {
 
     /// - Parameter initialStep: Starts onboarding at a given step. Used for the
     ///   state gallery; the app lets the model decide.
-    init(initialStep: ConnectionStep? = nil, onConnected: @escaping () -> Void = {}) {
+    init(
+        initialStep: ConnectionStep? = nil,
+        onConnected: @escaping () -> Void = {},
+        onShowExample: (() -> Void)? = nil
+    ) {
         _step = State(initialValue: initialStep)
         self.onConnected = onConnected
+        self.onShowExample = onShowExample
     }
 
     var body: some View {
@@ -80,7 +91,7 @@ struct ConnectionSettingsView: View {
         .scaledFont(.body)
         .frame(
             width: (Self.windowWidth * textScale).rounded(),
-            height: (Self.windowHeight * textScale).rounded(),
+            height: pinsHeight ? (Self.windowHeight * textScale).rounded() : nil,
             alignment: .topLeading
         )
         .background(Palette.canvasWarm)
@@ -146,12 +157,23 @@ struct ConnectionSettingsView: View {
             Text("Give it any name and website, and paste this as its redirect URI:")
                 .fixedSize(horizontal: false, vertical: true)
             callbackURLRow
-            Text("Use localhost, not 127.0.0.1. Ring Stats listens for this address on this Mac only, during sign-in. Gen3 and Ring 4 need an active \(model.descriptor.displayName) Membership for API access.")
+            Text("Use localhost, not 127.0.0.1. Ring Stats listens for this address on this Mac only, during sign-in. Gen3 and later rings need an active \(model.descriptor.displayName) Membership for API access.")
                 .scaledFont(.caption)
                 .foregroundStyle(Palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            navigation(back: nil, next: .enterCredentials, nextTitle: "I Have Created It")
+            HStack {
+                if let onShowExample, !model.configured {
+                    Button("See an Example", action: onShowExample)
+                        .buttonStyle(.secondaryAction)
+                        .keyboardActivatable(action: onShowExample)
+                }
+                Spacer()
+                Button("I Have Created It") { step = .enterCredentials }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.primaryAction)
+                    .keyboardActivatable { step = .enterCredentials }
+            }
         }
     }
 
@@ -278,6 +300,7 @@ struct ConnectionSettingsView: View {
                 .scaledFont(.caption)
                 .foregroundStyle(Palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
+            LoginItemRow()
             // Ring Stats keeps no telemetry; this thread is the only measure
             // of whether it earns its place.
             Link(destination: Self.checkInDiscussion) {
@@ -301,21 +324,6 @@ struct ConnectionSettingsView: View {
         step = nil
         dismiss()
         onConnected()
-    }
-
-    private func navigation(back: ConnectionStep?, next: ConnectionStep, nextTitle: String) -> some View {
-        HStack {
-            if let back {
-                Button("Back") { step = back }
-                    .buttonStyle(.secondaryAction)
-                    .keyboardActivatable { step = back }
-            }
-            Spacer()
-            Button(nextTitle) { step = next }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.primaryAction)
-                .keyboardActivatable { step = next }
-        }
     }
 
     private func copyCallbackURL() {

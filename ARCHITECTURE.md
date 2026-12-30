@@ -117,6 +117,7 @@ NSStatusItem / AppDelegate
 | OAuth credentials and current/queued tokens | macOS Keychain | Until successful revocation, disconnect, or manual deletion |
 | Empty OAuth migration tombstone | macOS Keychain | May remain after token deletion to prevent legacy-token reimport |
 | Theme, metric order/visibility, width, text size, low battery alert, menu bar value | `UserDefaults` | Until preference-domain deletion |
+| Open at login | macOS login items (`SMAppService`) | Until turned off in Appearance or System Settings |
 | OAuth state/callback listener | Process memory | One authorization attempt |
 | Diagnostic events (no values or secrets) | Unified log and a 200-event memory buffer | macOS log retention; buffer until quit |
 
