@@ -5,6 +5,8 @@ versioned GitHub releases and annotated tags for new releases.
 
 ## Unreleased
 
+## 1.5.0 (2026-12-30)
+
 ### Added
 
 - Open at login, off by default, in Appearance and on the last setup step.
