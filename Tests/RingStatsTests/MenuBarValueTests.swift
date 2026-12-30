@@ -47,6 +47,13 @@ struct MenuBarValueTests {
         #expect(MenuBarValuePreference.nothing.accessibilityLabel(for: snapshot(battery: nil)) == "Ring Stats")
     }
 
+    @Test func offersOnlyWhatTheProviderSupplies() {
+        let everything = ProviderCapabilities(supportedMetrics: Set(Metric.allCases), reportsBattery: true, hasSandbox: false)
+        #expect(MenuBarValuePreference.choices(for: everything) == MenuBarValuePreference.allCases)
+        let heartRateOnly = ProviderCapabilities(supportedMetrics: [.heartRate], reportsBattery: false, hasSandbox: false)
+        #expect(MenuBarValuePreference.choices(for: heartRateOnly) == [.nothing, .heartRate])
+    }
+
     @Test func everyChoiceHasATitle() {
         for choice in MenuBarValuePreference.allCases {
             #expect(!choice.title.isEmpty && choice.title != choice.rawValue, "\(choice)")

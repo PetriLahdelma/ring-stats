@@ -39,9 +39,13 @@ enum DiagnosticsReport {
                 lines.append(line)
             }
         }
-        let battery = model.snapshot.battery == nil
-            ? "none"
-            : (model.snapshot.batteryIsStale ? "stale" : "available")
+        let battery = if !model.descriptor.capabilities.reportsBattery {
+            "not reported by the provider"
+        } else if model.snapshot.battery == nil {
+            "none"
+        } else {
+            model.snapshot.batteryIsStale ? "stale" : "available"
+        }
         lines.append("Battery reading: \(battery)")
 
         let entries = log.entries

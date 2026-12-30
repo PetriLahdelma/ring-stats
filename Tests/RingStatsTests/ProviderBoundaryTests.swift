@@ -111,6 +111,33 @@ struct ProviderBoundaryTests {
         #expect(idle.reading == BatteryReading(level: nil, isCharging: false))
     }
 
+    /// A saved choice picks its provider; no choice, or one from another
+    /// version, keeps Oura.
+    @Test func savedProviderChoiceResolves() {
+        let other = ProviderRegistry.Registration(descriptor: Self.heartRateOnly) { OuraProvider() }
+        let registrations = [ProviderRegistry.oura, other]
+        #expect(ProviderRegistry.resolve("test", in: registrations).descriptor.id.rawValue == "test")
+        #expect(ProviderRegistry.resolve("oura", in: registrations).descriptor.id.rawValue == "oura")
+        #expect(ProviderRegistry.resolve(nil, in: registrations).descriptor.id.rawValue == "oura")
+        #expect(ProviderRegistry.resolve("test").descriptor.id.rawValue == "oura")
+    }
+
+    /// Without a ring battery the Shortcut says so, and does not fetch.
+    @Test @MainActor func batteryShortcutExplainsAProviderWithoutOne() async {
+        let api = SnapshotStub(results: [])
+        let model = AppViewModel(
+            auth: AuthStub(configured: true, connected: true),
+            api: api,
+            descriptor: Self.heartRateOnly,
+            checkConnectionOnInit: false
+        )
+        await #expect(throws: ShortcutFailure.batteryNotReported) {
+            try await ShortcutAnswers.battery(model: model, visible: [.heartRate])
+        }
+        #expect(await api.callCount == 0)
+        #expect(DiagnosticsReport.make(model: model, log: DiagnosticsLog()).contains("Battery reading: not reported by the provider"))
+    }
+
     @Test func unsupportedMetricsAddNoScopes() {
         #expect(Self.heartRateOnly.scopes(for: [.readiness, .heartRate]).map(\.rawValue) == ["heart"])
         #expect(Self.heartRateOnly.supported([.readiness, .heartRate]) == [.heartRate])

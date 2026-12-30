@@ -16,6 +16,14 @@ enum MenuBarValuePreference: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The choices worth offering for what a provider supplies.
+    static func choices(for capabilities: ProviderCapabilities) -> [MenuBarValuePreference] {
+        allCases.filter { choice in
+            if choice == .batteryWhenLow { return capabilities.reportsBattery }
+            return choice.metric.map(capabilities.supportedMetrics.contains) ?? true
+        }
+    }
+
     static func resolve(_ storedValue: String?) -> MenuBarValuePreference {
         storedValue.flatMap(MenuBarValuePreference.init(rawValue:)) ?? .nothing
     }

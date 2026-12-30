@@ -1,6 +1,6 @@
 # Ring Providers
 
-Researched 2026-10-03. Ring Stats supports smart rings only, as its name says.
+Researched 2026-10-03, Ultrahuman updated 2026-12-26. Ring Stats supports smart rings only, as its name says.
 Bands and watches (WHOOP, Polar, Fitbit, Garmin) are out of scope even where
 their APIs are good.
 
@@ -66,8 +66,16 @@ What the documentation says, not yet checked against a real account:
   this Authorization Key can use the Ultrahuman API as you," so it belongs in
   Keychain like Oura's tokens. A community dashboard also passes the user's
   email, so the exact request shape needs confirming.
-- **Partner OAuth.** Scopes `ring_data`, `cgm_data`, and `profile`; client
-  credentials are issued on approval. Not needed for the personal-token route.
+- **OAuth.** The current [OAuth page](https://www.ultrahuman.com/developers/oauth/)
+  says apps are created in the developer portal with any scope except
+  `cgm_data`, and that an app without a client secret signs in with PKCE
+  (S256). If confirmed, no user would have to register an app. Whether one
+  registration may serve every Ring Stats user, and whether a localhost
+  redirect is accepted, is not stated.
+- **Terms.** The [API agreement](https://ultrahumanapp.notion.site/API-Agreement-for-Developers-and-Partners-120755317a9180999ce3edcfc1047f58)
+  bans products that directly compete with Ultrahuman and redistribution of
+  API data, requires attribution, and mentions sandbox access. Ask before
+  releasing anything.
 - **Battery unknown.** The documentation does not mention battery level,
   which is not the same as Ultrahuman not reporting it. Confirm with a real
   account before deciding. If it is absent, the popover's battery row
@@ -102,7 +110,9 @@ Fitting it into the app:
 
 1. Ask Ultrahuman whether personal tokens may be used by a distributed
    third-party app, and whether a sandbox exists. Read their API Terms.
-2. Recruit one Ultrahuman owner as a tester.
+2. Recruit one Ultrahuman owner as a tester. The maintainer does not own the
+   ring, so nothing can be confirmed in-house
+   ([issue 32](https://github.com/PetriLahdelma/ring-stats/issues/32)).
 3. Build the Ultrahuman provider against fixtures: a `RingStatsUltrahuman`
    target, token entry, its own metric cases, and an optional battery row if
    a real account confirms there is no battery level.
