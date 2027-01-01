@@ -16,6 +16,10 @@ versioned GitHub releases and annotated tags for new releases.
 - Appearance shows a small picture of each theme, and every tab groups its
   settings in the same cards. Connection's status page matches, and About
   shows the Ring Stats mark.
+- The Holographic background does much less processor work while it follows
+  the pointer. It looks the same.
+- The loading spinner stops when you close the popover during a refresh. It
+  used to keep drawing, unseen, until the refresh ended.
 
 ### Fixed
 

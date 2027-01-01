@@ -224,6 +224,22 @@ struct ScoreLoadingSpinner: View {
     var diameter: CGFloat = 18
     var lineWidth: CGFloat = 2.5
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.popoverIsPresented) private var isPresented
+
+    var body: some View {
+        // The closed popover keeps its views, and a repeating animation would
+        // keep drawing them until the refresh ends. Changing the identity is
+        // what ends it: SwiftUI has no way to stop a repeating animation.
+        SpinningArc(theme: theme, diameter: diameter, lineWidth: lineWidth, spins: isPresented && !reduceMotion)
+            .id(isPresented)
+    }
+}
+
+private struct SpinningArc: View {
+    let theme: AppTheme
+    let diameter: CGFloat
+    let lineWidth: CGFloat
+    let spins: Bool
     @State private var rotating = false
 
     var body: some View {
@@ -236,7 +252,7 @@ struct ScoreLoadingSpinner: View {
             .frame(width: diameter, height: diameter)
             .rotationEffect(.degrees(rotating ? 360 : 0))
             .onAppear {
-                guard !reduceMotion else { return }
+                guard spins else { return }
                 withAnimation(.linear(duration: 0.8).repeatForever(autoreverses: false)) {
                     rotating = true
                 }
