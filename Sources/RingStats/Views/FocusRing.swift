@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The keyboard focus ring around a stat tile: the theme's action color,
 /// 2 points wide, following the tile's rounded shape. It meets 3:1 against
-/// every theme's background (Signal Blue 6.99:1, white 6.37:1, Holographic
+/// every theme's background (Signal Blue 6.99:1, white 6.41:1, Holographic
 /// Ink 11.7:1).
 struct MetricFocusRing: View {
     let theme: AppTheme

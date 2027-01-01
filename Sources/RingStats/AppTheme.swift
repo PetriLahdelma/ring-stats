@@ -35,7 +35,7 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     var summary: String {
         switch self {
         case .ringStats:
-            "Warm canvas by day, dark at night; follows the system appearance."
+            "Warm canvas by day, dark at night, following the system."
         case .landscape:
             "Full-width landscape with white icons, numbers, and labels."
         case .holographic:

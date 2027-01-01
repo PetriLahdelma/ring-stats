@@ -492,7 +492,7 @@ extension AppearanceSettingsView {
             .settingsCard()
             .onKeyPress(keys: [.space, .upArrow, .downArrow], action: handleListKey)
 
-            Text("At least one stat must remain visible. To reorder stats, including hidden ones, drag a row, or select it and press Option with the Up or Down Arrow. Space shows or hides the selected stat.")
+            Text("At least one stat stays visible. From the keyboard, select a row, then press Space to show or hide it, or Option with the Up or Down Arrow to move it.")
                 .scaledFont(.caption)
                 .foregroundStyle(Palette.secondaryInk)
 

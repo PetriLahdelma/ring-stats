@@ -339,6 +339,14 @@ struct ConnectionSettingsView: View {
 
     // MARK: Management
 
+    private var reauthorizeButton: some View {
+        Button(model.loading ? "Reauthorizing…" : "Reauthorize Permissions") {
+            Task { await model.reauthorize(metrics: visibleMetrics) }
+        }
+        .keyboardActivatable { Task { await model.reauthorize(metrics: visibleMetrics) } }
+        .disabled(model.loading)
+    }
+
     private var management: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("\(model.descriptor.displayName) Connection")
@@ -358,11 +366,13 @@ struct ConnectionSettingsView: View {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Button(model.loading ? "Reauthorizing…" : "Reauthorize Permissions") {
-                    Task { await model.reauthorize(metrics: visibleMetrics) }
+                if model.connected {
+                    reauthorizeButton
+                } else {
+                    // Without authorization this is the next step, so it
+                    // looks like one.
+                    reauthorizeButton.buttonStyle(.primaryAction)
                 }
-                .keyboardActivatable { Task { await model.reauthorize(metrics: visibleMetrics) } }
-                .disabled(model.loading)
             }
             .settingsCardRow()
             .settingsCard()

@@ -21,6 +21,9 @@ struct MenuPopoverBackground: View {
     let theme: AppTheme
     /// The pointer over the popover, for the Holographic hover effect.
     var hover: CGPoint?
+    /// The veil protects text. The small theme picture leaves it out, or the
+    /// photograph would be too dark to recognize at that size.
+    var showsVeil = true
 
     private var landscapeImage: Image {
         Self.landscapeImageOverride.map(Image.init(nsImage:)) ?? Image("LandscapeBackground")
@@ -35,7 +38,9 @@ struct MenuPopoverBackground: View {
                         .scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                    LinearGradient(stops: Self.landscapeVeil, startPoint: .top, endPoint: .bottom)
+                    if showsVeil {
+                        LinearGradient(stops: Self.landscapeVeil, startPoint: .top, endPoint: .bottom)
+                    }
                 }
             }
         } else if theme == .holographic {

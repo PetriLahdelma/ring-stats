@@ -53,7 +53,7 @@ struct ThemePreview: View {
             }
         }
         .frame(width: (60 * textScale).rounded(), height: (36 * textScale).rounded())
-        .background { MenuPopoverBackground(theme: theme) }
+        .background { MenuPopoverBackground(theme: theme, showsVeil: false) }
         .clipShape(shape)
         .overlay { shape.strokeBorder(theme.outline, lineWidth: 1) }
         .accessibilityHidden(true)
