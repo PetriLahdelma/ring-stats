@@ -7,6 +7,17 @@ struct MenuPopoverBackground: View {
     /// compiled asset catalog and is not visible to the test process.
     @MainActor static var landscapeImageOverride: NSImage?
 
+    /// Darkest over the bright band of sky, lightest over the ground, which is
+    /// dark in the photograph already. White at 78% keeps at least 4.63:1 over
+    /// the brightest pixel at every popover size; see ACCESSIBILITY.md.
+    static let landscapeVeil: [Gradient.Stop] = [
+        .init(color: .black.opacity(0.50), location: 0),
+        .init(color: .black.opacity(0.56), location: 0.2),
+        .init(color: .black.opacity(0.56), location: 0.42),
+        .init(color: .black.opacity(0.32), location: 0.7),
+        .init(color: .black.opacity(0.22), location: 1),
+    ]
+
     let theme: AppTheme
     /// The pointer over the popover, for the Holographic hover effect.
     var hover: CGPoint?
@@ -24,11 +35,7 @@ struct MenuPopoverBackground: View {
                         .scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                    LinearGradient(
-                        colors: [.black.opacity(0.38), .black.opacity(0.68)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    LinearGradient(stops: Self.landscapeVeil, startPoint: .top, endPoint: .bottom)
                 }
             }
         } else if theme == .holographic {
@@ -160,10 +167,7 @@ struct MenuPopoverShell<Content: View>: View {
         }
         .overlay {
             MenuPopoverBubbleShape(arrowX: geometry.arrowX)
-                .stroke(
-                    theme == .landscape ? .white.opacity(0.24) : .black.opacity(0.18),
-                    lineWidth: 1
-                )
+                .stroke(theme.outline, lineWidth: 1)
         }
     }
 }

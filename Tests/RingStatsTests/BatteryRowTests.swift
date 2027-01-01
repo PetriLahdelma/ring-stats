@@ -45,4 +45,14 @@ struct BatteryRowTests {
         #expect(row(nil).accessibilityDescription == "Battery, Unavailable")
         #expect(row(nil, needsPermission: true).accessibilityDescription == "Battery, Needs access")
     }
+
+    @Test func theIconFillFollowsTheLevel() {
+        #expect(BatteryGlyph.fillFraction(nil) == 0)
+        #expect(BatteryGlyph.fillFraction(0) == 0)
+        // A nearly empty ring still shows a sliver, unlike an empty one.
+        #expect(BatteryGlyph.fillFraction(1) == 0.08)
+        #expect(BatteryGlyph.fillFraction(64) == 0.64)
+        #expect(BatteryGlyph.fillFraction(100) == 1)
+        #expect(BatteryGlyph.fillFraction(130) == 1)
+    }
 }

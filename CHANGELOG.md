@@ -5,6 +5,25 @@ versioned GitHub releases and annotated tags for new releases.
 
 ## Unreleased
 
+### Changed
+
+- The stats spread across the popover, so five stats at the default width no
+  longer leave an empty space on the right.
+- The ring battery icon fills to the exact level, and its charging bolt is
+  easy to see.
+- The Landscape theme shows more of the ground and keeps its small text
+  readable over the bright sky at every width.
+- Appearance shows a small picture of each theme, and every tab groups its
+  settings in the same cards. Connection's status page matches, and About
+  shows the Ring Stats mark.
+
+### Fixed
+
+- Values under icons sit on one line; 42m sat higher than 58 before.
+- "Refreshing…" is no longer too faint to read, and only the word "Retry" is
+  underlined in the status line.
+- The popover has a visible edge in Dark Mode.
+
 ## 1.5.0 (2026-12-30)
 
 ### Added

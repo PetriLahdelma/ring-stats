@@ -343,28 +343,31 @@ struct ConnectionSettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("\(model.descriptor.displayName) Connection")
                 .scaledFont(.title)
-            Label(
-                model.connected ? "\(model.descriptor.displayName) account connected" : "\(model.descriptor.displayName) authorization required",
-                systemImage: model.connected ? "checkmark.circle" : "exclamationmark.circle"
-            )
-            .scaledFont(.callout, weight: .medium)
-            if let error = model.errorMessage {
-                Text(error)
-                    .scaledFont(.caption)
-                    .foregroundStyle(Palette.alertText)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
+                Label {
+                    Text(model.connected ? "\(model.descriptor.displayName) account connected" : "\(model.descriptor.displayName) authorization required")
+                } icon: {
+                    Image(systemName: model.connected ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                        .foregroundStyle(model.connected ? Palette.signalBlue : Palette.alertText)
+                }
+                .scaledFont(.body, weight: .medium)
+                if let error = model.errorMessage {
+                    Text(error)
+                        .scaledFont(.caption)
+                        .foregroundStyle(Palette.alertText)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button(model.loading ? "Reauthorizing…" : "Reauthorize Permissions") {
+                    Task { await model.reauthorize(metrics: visibleMetrics) }
+                }
+                .keyboardActivatable { Task { await model.reauthorize(metrics: visibleMetrics) } }
+                .disabled(model.loading)
             }
-            Button(model.loading ? "Reauthorizing…" : "Reauthorize Permissions") {
-                Task { await model.reauthorize(metrics: visibleMetrics) }
-            }
-            .keyboardActivatable { Task { await model.reauthorize(metrics: visibleMetrics) } }
-            .disabled(model.loading)
+            .settingsCardRow()
+            .settingsCard()
 
-            Divider()
-                .overlay(Palette.separator)
-
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Disconnecting revokes the current token and deletes the saved client credentials from this Mac.")
                     .scaledFont(.caption)
                     .foregroundStyle(Palette.secondaryInk)
@@ -375,6 +378,8 @@ struct ConnectionSettingsView: View {
                 .keyboardActivatable { showingDisconnectConfirmation = true }
                 .disabled(model.loading)
             }
+            .settingsCardRow()
+            .settingsCard()
         }
     }
 }

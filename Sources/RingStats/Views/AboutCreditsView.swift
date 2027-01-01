@@ -14,11 +14,17 @@ struct AboutCreditsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Ring Stats")
-                .scaledFont(.title)
-            Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
-                .scaledFont(.caption)
-                .foregroundStyle(Palette.secondaryInk)
+            HStack(spacing: 14) {
+                RingStatsLogoView(size: (44 * textScale).rounded(), color: Palette.signalBlue)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ring Stats")
+                        .scaledFont(.title)
+                    Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
+                        .scaledFont(.caption)
+                        .foregroundStyle(Palette.secondaryInk)
+                }
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Created by")

@@ -632,9 +632,9 @@ import Testing
 
     let canvas = try components(Palette.Light.canvasWarm, over: (1, 1, 1))
     let darkCanvas = try components(Palette.Dark.canvas, over: (0, 0, 0))
-    // The brightest pixel of the landscape photograph under its darkest-at-top
-    // veil, measured from the bundled asset. See ACCESSIBILITY.md.
-    let landscapeWorstCase = (108.0 / 255, 92.0 / 255, 81.0 / 255)
+    // The brightest pixel of the landscape photograph under its veil at any
+    // popover size. landscapeVeilKeepsDetailTextLegibleAtEverySize measures it.
+    let landscapeWorstCase = (86.0 / 255, 97.0 / 255, 96.0 / 255)
     // The darkest pixel of the bundled holographic marble, measured from the
     // asset. See ACCESSIBILITY.md.
     let holographicWorstCase = (243.0 / 255, 185.0 / 255, 223.0 / 255)

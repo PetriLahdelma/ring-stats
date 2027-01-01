@@ -155,21 +155,12 @@ struct AppearanceSettingsView: View {
     private var themeGroup: some View {
         VStack(spacing: 0) {
             themeOption(.ringStats)
-            Divider()
-                .overlay(Palette.separator)
-                .padding(.leading, 46)
+            SettingsCardDivider(leadingInset: 46)
             themeOption(.landscape)
-            Divider()
-                .overlay(Palette.separator)
-                .padding(.leading, 46)
+            SettingsCardDivider(leadingInset: 46)
             themeOption(.holographic)
         }
-        .background(Palette.card)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Palette.separator, lineWidth: 1)
-        }
+        .settingsCard()
         .overlay {
             if themeFocusRingVisible && themeGroupFocused {
                 FocusRing(theme: .ringStats, cornerRadius: 12, outset: 3)
@@ -196,7 +187,7 @@ struct AppearanceSettingsView: View {
         // Not a Button: the whole group is one keyboard stop (see
         // themeGroup), so the rows must not add stops of their own when
         // macOS Keyboard navigation is on.
-        return HStack(alignment: .top, spacing: 12) {
+        return HStack(alignment: .center, spacing: 12) {
             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                 .scaledFont(size: 16, weight: .medium)
                 .foregroundStyle(selected ? Palette.signalBlue : Palette.secondaryInk)
@@ -213,6 +204,7 @@ struct AppearanceSettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            ThemePreview(theme: theme)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -274,69 +266,73 @@ extension AppearanceSettingsView {
     /// time it is turned on and turns itself back off when that is refused.
     fileprivate var notificationsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Notifications")
-                .scaledFont(.headline)
             if notificationsDenied {
                 Text("Notifications are off for Ring Stats. Allow them in System Settings, Notifications.")
                     .scaledFont(.caption)
                     .foregroundStyle(Palette.alertText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if capabilities.reportsBattery {
-                notificationRow(
-                    "Low battery alert",
-                    caption: "Notifies you once when the ring drops below the level you choose, and again only after it has charged.",
-                    isOn: $lowBatteryAlerts,
-                    hint: "Notifies you when the ring battery drops below \(lowBatteryThreshold)%"
-                ) {
-                    if lowBatteryAlerts {
-                        Picker("Below", selection: $lowBatteryThreshold) {
-                            ForEach(LowBatteryAlert.thresholds, id: \.self) { level in
-                                Text("Below \(level)%").tag(level)
+            VStack(spacing: 0) {
+                if capabilities.reportsBattery {
+                    notificationRow(
+                        "Low battery alert",
+                        caption: "Notifies you once when the ring drops below the level you choose, and again only after it has charged.",
+                        isOn: $lowBatteryAlerts,
+                        hint: "Notifies you when the ring battery drops below \(lowBatteryThreshold)%"
+                    ) {
+                        if lowBatteryAlerts {
+                            Picker("Below", selection: $lowBatteryThreshold) {
+                                ForEach(LowBatteryAlert.thresholds, id: \.self) { level in
+                                    Text("Below \(level)%").tag(level)
+                                }
                             }
+                            .labelsHidden()
+                            .fixedSize()
+                            .keyboardStepper(cornerRadius: 6) { offset in
+                                let all = LowBatteryAlert.thresholds
+                                let index = (all.firstIndex(of: lowBatteryThreshold) ?? 2) + offset
+                                if all.indices.contains(index) { lowBatteryThreshold = all[index] }
+                            }
+                            .accessibilityLabel("Low battery level")
                         }
-                        .labelsHidden()
-                        .fixedSize()
-                        .keyboardStepper(cornerRadius: 6) { offset in
-                            let all = LowBatteryAlert.thresholds
-                            let index = (all.firstIndex(of: lowBatteryThreshold) ?? 2) + offset
-                            if all.indices.contains(index) { lowBatteryThreshold = all[index] }
-                        }
-                        .accessibilityLabel("Low battery level")
                     }
+                    SettingsCardDivider()
                 }
-            }
-            notificationRow(
-                "Quiet hours",
-                caption: capabilities.reportsBattery
-                    ? "No notifications between these hours; a low battery is announced afterwards if it is still low."
-                    : "No notifications between these hours.",
-                isOn: $quietHoursOn,
-                hint: "Holds notifications between the chosen hours",
-                requiresPermission: false
-            ) {
-                if quietHoursOn {
-                    HStack(spacing: 6) {
-                        hourPicker("From", selection: $quietStart)
-                        Text("to").scaledFont(.caption).foregroundStyle(Palette.secondaryInk)
-                        hourPicker("To", selection: $quietEnd)
-                    }
-                }
-            }
-            if capabilities.reportsBattery {
                 notificationRow(
-                    "Charge before bed",
-                    caption: "In the evening, if the ring is draining fast enough to be low by morning, suggests charging it. Uses the quiet hours as night, or 22:00 to 07:00.",
-                    isOn: $bedtimeReminder,
-                    hint: "Suggests charging in the evening when the ring will not last the night"
+                    "Quiet hours",
+                    caption: capabilities.reportsBattery
+                        ? "No notifications between these hours; a low battery is announced afterwards if it is still low."
+                        : "No notifications between these hours.",
+                    isOn: $quietHoursOn,
+                    hint: "Holds notifications between the chosen hours",
+                    requiresPermission: false
+                ) {
+                    if quietHoursOn {
+                        HStack(spacing: 6) {
+                            hourPicker("From", selection: $quietStart)
+                            Text("to").scaledFont(.caption).foregroundStyle(Palette.secondaryInk)
+                            hourPicker("To", selection: $quietEnd)
+                        }
+                    }
+                }
+                if capabilities.reportsBattery {
+                    SettingsCardDivider()
+                    notificationRow(
+                        "Charge before bed",
+                        caption: "In the evening, if the ring is draining fast enough to be low by morning, suggests charging it. Uses the quiet hours as night, or 22:00 to 07:00.",
+                        isOn: $bedtimeReminder,
+                        hint: "Suggests charging in the evening when the ring will not last the night"
+                    ) { EmptyView() }
+                }
+                SettingsCardDivider()
+                notificationRow(
+                    "Today's scores are in",
+                    caption: "Once a day, when the morning sync lands. The notification names no value.",
+                    isOn: $scoresNotifications,
+                    hint: "Notifies you once a day when today's scores arrive"
                 ) { EmptyView() }
             }
-            notificationRow(
-                "Today's scores are in",
-                caption: "Once a day, when the morning sync lands. The notification names no value.",
-                isOn: $scoresNotifications,
-                hint: "Notifies you once a day when today's scores arrive"
-            ) { EmptyView() }
+            .settingsCard()
         }
     }
 
@@ -380,6 +376,7 @@ extension AppearanceSettingsView {
                 .tint(Palette.signalBlue)
                 .accessibilityHint(hint)
         }
+        .settingsCardRow()
         .onChange(of: isOn.wrappedValue) { _, enabled in
             guard enabled, requiresPermission else { return }
             Task {
@@ -397,31 +394,33 @@ extension AppearanceSettingsView {
             Text("Theme")
                 .scaledFont(.headline)
             themeGroup
-            HStack(alignment: .firstTextBaseline) {
-                Text("Text size")
-                    .scaledFont(.headline)
-                Spacer()
-                TextSizeSlider(selection: textSize)
-                    .keyboardStepper { offset in
-                        let sizes = TextSizePreference.allCases
-                        let index = (sizes.firstIndex(of: textSize.wrappedValue) ?? 0) + offset
-                        if sizes.indices.contains(index) { textSize.wrappedValue = sizes[index] }
-                    }
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Text size")
+                        .scaledFont(.headline)
+                    Spacer()
+                    TextSizeSlider(selection: textSize)
+                        .keyboardStepper { offset in
+                            let sizes = TextSizePreference.allCases
+                            let index = (sizes.firstIndex(of: textSize.wrappedValue) ?? 0) + offset
+                            if sizes.indices.contains(index) { textSize.wrappedValue = sizes[index] }
+                        }
+                }
+                .settingsCardRow()
+                SettingsCardDivider()
+                LoginItemRow()
+                    .settingsCardRow()
             }
-            .padding(.top, 4)
-            LoginItemRow()
-                .padding(.top, 4)
-            Spacer(minLength: 0)
+            .settingsCard()
         }
-        .padding(16)
+        .padding(.top, 4)
     }
 
     fileprivate var notificationsTab: some View {
         VStack(alignment: .leading, spacing: 14) {
             notificationsSection
-            Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(.top, 4)
     }
 
     fileprivate var statsTab: some View {
@@ -446,8 +445,14 @@ extension AppearanceSettingsView {
                     let capabilities = configuration.reorderCapabilities(for: metric)
                     HStack(spacing: 10) {
                         Toggle(isOn: visibilityBinding(for: metric)) {
-                            Label(metric.title, systemImage: metric.symbolName)
-                                .scaledFont(.body)
+                            Label {
+                                Text(metric.title)
+                            } icon: {
+                                // One width, so the names line up.
+                                Image(systemName: metric.symbolName)
+                                    .frame(width: (18 * textScale).rounded())
+                            }
+                            .scaledFont(.body)
                         }
                         .toggleStyle(.checkbox)
                         .disabled(
@@ -484,6 +489,7 @@ extension AppearanceSettingsView {
             }
             .frame(height: Self.listHeight(rows: configuration.order.count, textScale: textScale))
             .scrollContentBackground(.hidden)
+            .settingsCard()
             .onKeyPress(keys: [.space, .upArrow, .downArrow], action: handleListKey)
 
             Text("At least one stat must remain visible. To reorder stats, including hidden ones, drag a row, or select it and press Option with the Up or Down Arrow. Space shows or hides the selected stat.")
@@ -514,9 +520,10 @@ extension AppearanceSettingsView {
                 }
                 .accessibilityHint("Shows the chosen stat beside the menu bar icon")
             }
-            .padding(.top, 4)
+            .settingsCardRow()
+            .settingsCard()
         }
-        .padding(16)
+        .padding(.top, 4)
     }
 }
 

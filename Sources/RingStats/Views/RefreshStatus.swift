@@ -168,7 +168,7 @@ struct RefreshStatusView: View {
                     .frame(maxWidth: 300, alignment: .trailing)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(StatusLineButtonStyle())
                 .linkCursor(status.isRetryable && status.isVisible)
                 .keyboardActivatable(theme: theme, cornerRadius: 4, action: requestRefresh)
                 .disabled(!status.isRetryable || !status.isVisible)
@@ -183,9 +183,17 @@ struct RefreshStatusView: View {
     }
 }
 
+/// The plain style fades a disabled label, which dimmed "Refreshing…" below
+/// readable contrast. This one draws the label as given.
+private struct StatusLineButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 private func statusText(_ label: String) -> Text {
-    let action = " · Retry"
-    guard label.hasSuffix(action) else { return Text(label) }
+    let action = "Retry"
+    guard label.hasSuffix(" · " + action) else { return Text(label) }
     return Text(String(label.dropLast(action.count))) + Text(action).fontWeight(.semibold).underline()
 }
 
