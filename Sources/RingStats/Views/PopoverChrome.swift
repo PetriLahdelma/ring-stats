@@ -120,6 +120,7 @@ struct MenuPopoverShell<Content: View>: View {
     @AppStorage(AppTheme.storageKey) private var selectedThemeRaw = AppTheme.ringStats.rawValue
     @ObservedObject private var geometry: PopoverGeometryModel
     @State private var hoverLocation: CGPoint?
+    @Environment(\.colorSchemeContrast) private var contrast
     /// A pointer position supplied by the state gallery, which renders the
     /// Holographic foil under a moving pointer for the README; the app never
     /// sets it.
@@ -128,6 +129,12 @@ struct MenuPopoverShell<Content: View>: View {
 
     private var theme: AppTheme {
         AppTheme.resolve(selectedThemeRaw)
+    }
+
+    /// A hairline, or a clear edge under Increase Contrast.
+    private var outline: Color {
+        if contrast == .increased { return theme.primaryContent }
+        return theme == .landscape ? .white.opacity(0.24) : .black.opacity(0.18)
     }
 
     init(geometry: PopoverGeometryModel, previewHover: CGPoint? = nil, @ViewBuilder content: () -> Content) {
@@ -160,10 +167,7 @@ struct MenuPopoverShell<Content: View>: View {
         }
         .overlay {
             MenuPopoverBubbleShape(arrowX: geometry.arrowX)
-                .stroke(
-                    theme == .landscape ? .white.opacity(0.24) : .black.opacity(0.18),
-                    lineWidth: 1
-                )
+                .stroke(outline, lineWidth: 1)
         }
     }
 }

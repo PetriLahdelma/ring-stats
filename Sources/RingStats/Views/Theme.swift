@@ -37,13 +37,50 @@ enum Palette {
 
     /// A color that follows the view's appearance.
     static func adaptive(_ light: Color, _ dark: Color) -> Color {
+        adaptive(Variants(light: light, dark: dark, increasedLight: light, increasedDark: dark))
+    }
+
+    /// A color for each appearance, and for each with Increase Contrast on.
+    struct Variants {
+        let light: Color
+        let dark: Color
+        let increasedLight: Color
+        let increasedDark: Color
+
+        func color(dark isDark: Bool, increasedContrast: Bool) -> Color {
+            switch (isDark, increasedContrast) {
+            case (false, false): light
+            case (true, false): dark
+            case (false, true): increasedLight
+            case (true, true): increasedDark
+            }
+        }
+    }
+
+    /// Resolved each time it is drawn, so an open window or the long-lived
+    /// popover follows Increase Contrast without being rebuilt.
+    static func adaptive(_ variants: Variants) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(dark) : NSColor(light)
+            NSColor(variants.color(
+                dark: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+                increasedContrast: AppTheme.increasesContrast
+            ))
         })
     }
 
+    /// A theme's own fixed color, faded until Increase Contrast is on.
+    static func fixed(_ color: Color, increased: Color) -> Color {
+        adaptive(Variants(light: color, dark: color, increasedLight: increased, increasedDark: increased))
+    }
+
     static let canvasWarm = adaptive(Light.canvasWarm, Dark.canvas)
-    static let separator = adaptive(Light.separator, Dark.separator)
+    /// Decorative by default; a clear line under Increase Contrast.
+    static let separator = adaptive(Variants(
+        light: Light.separator,
+        dark: Dark.separator,
+        increasedLight: Light.ink.opacity(0.62),
+        increasedDark: Dark.ink.opacity(0.62)
+    ))
     static let signalBlue = adaptive(Light.signalBlue, Dark.signalBlue)
     static let ink = adaptive(Light.ink, Dark.ink)
     static let alert = adaptive(Light.alert, Dark.alert)
@@ -57,7 +94,20 @@ enum Palette {
     /// Captions and control glyphs in the light windows: 4.65:1 on the warm
     /// canvas, where the system secondary label color is only 3.88:1. Solid
     /// ink while Increase Contrast is on.
-    static var secondaryInk: Color { secondaryInk(increasedContrast: AppTheme.increasesContrast) }
+    static let secondaryInk = adaptive(Variants(
+        light: Light.ink.opacity(0.62),
+        dark: Dark.ink.opacity(0.62),
+        increasedLight: Light.ink,
+        increasedDark: Dark.ink
+    ))
+
+    /// The charging state beside the battery level in the Ring Stats theme.
+    static let chargingInk = adaptive(Variants(
+        light: Light.ink.opacity(0.68),
+        dark: Dark.ink.opacity(0.68),
+        increasedLight: Light.ink,
+        increasedDark: Dark.ink
+    ))
 
     static func secondaryInk(increasedContrast: Bool) -> Color {
         increasedContrast ? ink : ink.opacity(0.62)
@@ -70,6 +120,13 @@ enum Palette {
         static let ink = Color(red: 13 / 255, green: 15 / 255, blue: 16 / 255)
         /// 5.2:1, for failure text and the low-battery icon.
         static let alert = Color(red: 140 / 255, green: 42 / 255, blue: 31 / 255)
+        static let secondary = Palette.fixed(ink.opacity(0.68), increased: ink)
+        static let divider = Palette.fixed(ink.opacity(0.16), increased: ink.opacity(0.68))
+    }
+
+    enum Landscape {
+        static let secondary = Palette.fixed(.white.opacity(0.78), increased: .white)
+        static let divider = Palette.fixed(.white.opacity(0.28), increased: .white.opacity(0.78))
     }
 }
 
@@ -89,7 +146,20 @@ extension AppTheme {
     }
 
     var secondaryContent: Color {
-        secondaryContent(increasedContrast: Self.increasesContrast)
+        switch self {
+        case .ringStats: Palette.secondaryInk
+        case .landscape: Palette.Landscape.secondary
+        case .holographic: Palette.Holographic.secondary
+        }
+    }
+
+    /// The charging state beside the battery level.
+    var chargingContent: Color {
+        switch self {
+        case .ringStats: Palette.chargingInk
+        case .landscape: Palette.Landscape.secondary
+        case .holographic: Palette.Holographic.secondary
+        }
     }
 
     func secondaryContent(increasedContrast: Bool) -> Color {
@@ -132,8 +202,8 @@ extension AppTheme {
     var divider: Color {
         switch self {
         case .ringStats: Palette.separator
-        case .landscape: .white.opacity(0.28)
-        case .holographic: Palette.Holographic.ink.opacity(0.16)
+        case .landscape: Palette.Landscape.divider
+        case .holographic: Palette.Holographic.divider
         }
     }
 
@@ -162,6 +232,7 @@ enum TextSizePreference: String, CaseIterable, Identifiable, Sendable {
     case standard
     case large
     case extraLarge = "extra-large"
+    case largest
 
     static let storageKey = "text-size"
 
@@ -176,6 +247,7 @@ enum TextSizePreference: String, CaseIterable, Identifiable, Sendable {
         case .standard: "Standard"
         case .large: "Large"
         case .extraLarge: "Extra Large"
+        case .largest: "Largest"
         }
     }
 
@@ -184,6 +256,8 @@ enum TextSizePreference: String, CaseIterable, Identifiable, Sendable {
         case .standard: 1
         case .large: 1.15
         case .extraLarge: 1.3
+        // Twice the standard size, as WCAG 1.4.4 asks.
+        case .largest: 2
         }
     }
 }
@@ -239,6 +313,29 @@ extension View {
 
     func scaledFont(_ style: ScaledTextStyle, weight: Font.Weight? = nil, design: Font.Design = .default) -> some View {
         modifier(ScaledFont(size: style.baseSize, weight: weight ?? style.defaultWeight, design: design))
+    }
+
+    /// A window's or setup step's title, which VoiceOver lists as a heading.
+    func windowTitle() -> some View {
+        scaledFont(.title)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHeading(.h1)
+    }
+
+    /// The title of a group of settings, also a heading.
+    func sectionTitle() -> some View {
+        scaledFont(.headline)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHeading(.h2)
+    }
+
+    /// Lets a line of text be clicked up to `vertical` points above and below
+    /// it, so a small link or button meets the 24-point target without
+    /// taking more room.
+    func expandedHitArea(vertical: CGFloat = 6) -> some View {
+        padding(.vertical, vertical)
+            .contentShape(Rectangle())
+            .padding(.vertical, -vertical)
     }
 
     /// Reads the stored Text Size preference and applies it to this subtree.

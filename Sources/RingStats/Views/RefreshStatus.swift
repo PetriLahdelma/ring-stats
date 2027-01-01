@@ -3,8 +3,9 @@ import SwiftUI
 import RingStatsCore
 
 /// What the top-right status shows. `label` stays populated while hidden so
-/// the text can fade out instead of vanishing, and `accessibility` is always
-/// available to VoiceOver even when nothing is drawn.
+/// the text can fade out instead of vanishing. `accessibility` says the same
+/// in words: it starts with the visible text, so Voice Control can find it,
+/// and spells out what reads badly aloud ("15m" is heard as meters).
 struct RefreshStatusPresentation: Equatable {
     enum Tone: Equatable {
         case neutral
@@ -55,20 +56,18 @@ enum PopoverTimestampText {
                     isRetryable: true
                 )
             }
-            let age = relativeAge(since: lastUpdatedAt, now: now)
             return RefreshStatusPresentation(
-                label: "Update failed · \(age) · Retry",
-                accessibility: "Update failed. Showing values from \(age). Retry.",
+                label: "Update failed · \(relativeAge(since: lastUpdatedAt, now: now)) · Retry",
+                accessibility: "Update failed. Showing values from \(SpokenText.age(since: lastUpdatedAt, now: now)). Retry.",
                 isVisible: true,
                 showsSpinner: false,
                 tone: .alert,
                 isRetryable: true
             )
         case .partial(let at):
-            let age = relativeAge(since: at, now: now)
             return RefreshStatusPresentation(
-                label: "Some stats stale · \(age) · Retry",
-                accessibility: "Updated \(age). Some stats could not be updated and show their last known values. Retry.",
+                label: "Some stats stale · \(relativeAge(since: at, now: now)) · Retry",
+                accessibility: "Some stats stale. Updated \(SpokenText.age(since: at, now: now)); stats that could not be updated show their last known values. Retry.",
                 isVisible: true,
                 showsSpinner: false,
                 tone: .alert,
@@ -86,12 +85,15 @@ enum PopoverTimestampText {
             let label = nothingPublished
                 ? "Checked \(relativeAge(since: at, now: now)) · nothing published yet"
                 : "Updated \(relativeAge(since: at, now: now))"
+            let spokenAge = SpokenText.age(since: at, now: now)
             let isVisible = nothingPublished
                 || sinceRefresh < confirmationDuration
                 || sinceRefresh >= refreshInterval
             return RefreshStatusPresentation(
                 label: label,
-                accessibility: label,
+                accessibility: nothingPublished
+                    ? "Checked \(spokenAge), nothing published yet"
+                    : "Updated \(spokenAge)",
                 isVisible: isVisible,
                 showsSpinner: false,
                 tone: .neutral,
@@ -108,6 +110,30 @@ enum PopoverTimestampText {
         case ..<86_400: "\(Int(age / 3_600))h ago"
         default: "\(Int(age / 86_400))d ago"
         }
+    }
+}
+
+/// Words for what the popover abbreviates, for VoiceOver and Siri.
+enum SpokenText {
+    /// "just now", "1 minute ago", "3 hours ago", "2 days ago".
+    static func age(since date: Date, now: Date) -> String {
+        let age = max(0, now.timeIntervalSince(date))
+        return switch age {
+        case ..<60: "just now"
+        case ..<3_600: "\(count(Int(age / 60), "minute")) ago"
+        case ..<86_400: "\(count(Int(age / 3_600), "hour")) ago"
+        default: "\(count(Int(age / 86_400), "day")) ago"
+        }
+    }
+
+    /// A stat's value. Stress is a number of minutes shown as "42m".
+    static func value(_ value: String, of metric: Metric) -> String {
+        guard metric == .stress, value.hasSuffix("m"), let minutes = Int(value.dropLast()) else { return value }
+        return count(minutes, "minute")
+    }
+
+    private static func count(_ number: Int, _ unit: String) -> String {
+        "\(number) \(unit)\(number == 1 ? "" : "s")"
     }
 }
 
@@ -139,6 +165,9 @@ struct RefreshStatusView: View {
     let theme: AppTheme
     var nothingPublished = false
     var requestRefresh: () -> Void = {}
+    /// Whether the keyboard is on the status. It then stays shown: fading it
+    /// out would drop the focus.
+    @State private var keyboardFocused = false
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1, paused: !isPresented)) { context in
@@ -150,9 +179,13 @@ struct RefreshStatusView: View {
                 refreshInterval: model.refreshInterval,
                 nothingPublished: nothingPublished
             ) {
+                let isVisible = status.isVisible || keyboardFocused
+                // Ignored while a refresh runs rather than disabled, which
+                // would drop keyboard and VoiceOver focus mid-retry.
+                let refresh = { if status.isRetryable { requestRefresh() } }
                 // The status is the retry control: clicking "Updated 2m ago"
                 // refreshes, and a failure says "Retry" in the line itself.
-                Button(action: requestRefresh) {
+                Button(action: refresh) {
                     HStack(spacing: 5) {
                         if status.showsSpinner {
                             ScoreLoadingSpinner(theme: theme, diameter: (9 * textScale).rounded(), lineWidth: 1.5)
@@ -163,20 +196,27 @@ struct RefreshStatusView: View {
                             .scaledFont(size: 10)
                             .lineLimit(1)
                             .truncationMode(.tail)
+                            // At the Largest text size the longest status is a
+                            // little wider than the narrowest popover.
+                            .minimumScaleFactor(0.85)
                     }
                     .foregroundStyle(status.tone == .alert ? theme.alert : theme.secondaryContent)
-                    .frame(maxWidth: 300, alignment: .trailing)
-                    .contentShape(Rectangle())
+                    .expandedHitArea()
                 }
                 .buttonStyle(.plain)
-                .linkCursor(status.isRetryable && status.isVisible)
-                .keyboardActivatable(theme: theme, cornerRadius: 4, action: requestRefresh)
-                .disabled(!status.isRetryable || !status.isVisible)
-                .opacity(status.isVisible ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: status.isVisible)
+                .linkCursor(status.isRetryable && isVisible)
+                .keyboardActivatable(
+                    theme: theme,
+                    cornerRadius: 4,
+                    onKeyboardFocus: { keyboardFocused = $0 },
+                    action: refresh
+                )
+                .disabled(!isVisible)
+                .opacity(isVisible ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: isVisible)
                 .accessibilityLabel(status.accessibility)
                 .accessibilityHint(status.isRetryable ? "Refreshes the stats now" : "")
-                .accessibilityHidden(!status.isVisible)
+                .accessibilityHidden(!isVisible)
                 .accessibilitySortPriority(1)
             }
         }

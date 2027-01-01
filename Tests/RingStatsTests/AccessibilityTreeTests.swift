@@ -11,7 +11,7 @@ struct AccessibilityTreeTests {
     @Test func explore() async throws {
         for enhanced in [false, true] {
             if enhanced {
-                NSApplication.shared.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+                _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: NSNumber(value: true), with: "AXEnhancedUserInterface" as NSString)
             }
             let fixture = try await GalleryFixture(state: .partialFailure, theme: .ringStats)
             let popover = MenuPopoverShell(geometry: PopoverGeometryModel()) {

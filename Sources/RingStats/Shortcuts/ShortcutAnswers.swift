@@ -100,7 +100,7 @@ enum ShortcutAnswers {
     private static func dialog(for metric: Metric, reading: MetricReading) -> String {
         var sentence = switch metric {
         case .heartRate: "\(metric.title) \(reading.value) bpm"
-        default: "\(metric.title) \(reading.value)" + (reading.detail.map { ", \($0)" } ?? "")
+        default: "\(metric.title) \(SpokenText.value(reading.value, of: metric))" + (reading.detail.map { ", \($0)" } ?? "")
         }
         if reading.availability == .stale {
             sentence += ". The latest refresh failed, so this is the last known value"

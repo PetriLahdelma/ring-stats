@@ -62,6 +62,8 @@ struct AppearanceSettingsView: View {
     @Environment(\.textScale) private var textScale
 
     static let windowWidth: CGFloat = 500
+    static let notificationsDeniedMessage =
+        "Notifications are off for Ring Stats. Allow them in System Settings, Notifications."
 
     /// The stats list shows every row without scrolling. A row is 38 pt
     /// until Extra Large text outgrows that; the insets are the list's own.
@@ -122,9 +124,25 @@ struct AppearanceSettingsView: View {
     private func move(_ metric: Metric, offset: Int) {
         apply(configuration.moving(metric, by: offset))
         selectedMetric = metric
-        if let position = configuration.reorderCapabilities(for: metric)?.position {
-            AccessibilityNotification.Announcement("\(metric.title) moved to position \(position)").post()
+        if let place = configuration.reorderCapabilities(for: metric) {
+            AccessibilityNotification.Announcement(
+                "\(metric.title) moved to position \(place.position) of \(place.total)"
+            ).post()
         }
+    }
+
+    private func moveFromKeyboard(_ metric: Metric, offset: Int) {
+        let place = configuration.reorderCapabilities(for: metric)
+        guard (offset < 0 ? place?.canMoveUp : place?.canMoveDown) == true else {
+            AccessibilityNotification.Announcement("\(metric.title) is already \(offset < 0 ? "first" : "last")").post()
+            return
+        }
+        move(metric, offset: offset)
+    }
+
+    private func reset() {
+        apply(.default)
+        AccessibilityNotification.Announcement("Stats reset").post()
     }
 
     /// Space shows or hides the selected stat; Option-Up and Option-Down move
@@ -135,14 +153,18 @@ struct AppearanceSettingsView: View {
         case .space:
             let binding = visibilityBinding(for: metric)
             let lastVisible = configuration.visibleMetrics.count == 1 && binding.wrappedValue
-            guard !lastVisible else { return .handled }
+            guard !lastVisible else {
+                AccessibilityNotification.Announcement("At least one stat must remain visible").post()
+                return .handled
+            }
             binding.wrappedValue.toggle()
+            AccessibilityNotification.Announcement("\(metric.title) \(binding.wrappedValue ? "shown" : "hidden")").post()
             return .handled
         case .upArrow where press.modifiers.contains(.option):
-            if configuration.reorderCapabilities(for: metric)?.canMoveUp == true { move(metric, offset: -1) }
+            moveFromKeyboard(metric, offset: -1)
             return .handled
         case .downArrow where press.modifiers.contains(.option):
-            if configuration.reorderCapabilities(for: metric)?.canMoveDown == true { move(metric, offset: 1) }
+            moveFromKeyboard(metric, offset: 1)
             return .handled
         default:
             return .ignored
@@ -229,7 +251,7 @@ struct AppearanceSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Appearance")
-                .scaledFont(.title)
+                .windowTitle()
             Text("Choose the theme, text size, notifications, stats, and opening at login.")
                 .foregroundStyle(Palette.secondaryInk)
 
@@ -275,9 +297,9 @@ extension AppearanceSettingsView {
     fileprivate var notificationsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Notifications")
-                .scaledFont(.headline)
+                .sectionTitle()
             if notificationsDenied {
-                Text("Notifications are off for Ring Stats. Allow them in System Settings, Notifications.")
+                Text(Self.notificationsDeniedMessage)
                     .scaledFont(.caption)
                     .foregroundStyle(Palette.alertText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -385,7 +407,11 @@ extension AppearanceSettingsView {
             Task {
                 let granted = await UserNotificationsNotifier().requestAuthorization()
                 notificationsDenied = !granted
-                if !granted { isOn.wrappedValue = false }
+                if !granted {
+                    // The switch turns itself back off; say why.
+                    isOn.wrappedValue = false
+                    AccessibilityNotification.Announcement(Self.notificationsDeniedMessage).post()
+                }
             }
         }
     }
@@ -395,7 +421,7 @@ extension AppearanceSettingsView {
     fileprivate var lookTab: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Theme")
-                .scaledFont(.headline)
+                .sectionTitle()
             themeGroup
             HStack(alignment: .firstTextBaseline) {
                 Text("Text size")
@@ -429,16 +455,15 @@ extension AppearanceSettingsView {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Stats")
-                        .scaledFont(.headline)
+                        .sectionTitle()
                     Text("Show or hide stats, and drag rows to reorder them.")
                         .scaledFont(.caption)
                         .foregroundStyle(Palette.secondaryInk)
                 }
                 Spacer()
-                Button("Reset") {
-                    apply(.default)
-                }
-                .keyboardActivatable { apply(.default) }
+                Button("Reset", action: reset)
+                    .keyboardActivatable(action: reset)
+                    .accessibilityHint("Shows the default stats in their default order")
             }
 
             List(selection: $selectedMetric) {
@@ -448,6 +473,7 @@ extension AppearanceSettingsView {
                         Toggle(isOn: visibilityBinding(for: metric)) {
                             Label(metric.title, systemImage: metric.symbolName)
                                 .scaledFont(.body)
+                                .modifier(ListRowInk(Palette.ink))
                         }
                         .toggleStyle(.checkbox)
                         .disabled(
@@ -458,7 +484,7 @@ extension AppearanceSettingsView {
                         Spacer()
                         Image(systemName: "line.3.horizontal")
                             .scaledFont(size: 12, weight: .medium)
-                            .foregroundStyle(Palette.secondaryInk)
+                            .modifier(ListRowInk(Palette.secondaryInk))
                             .frame(width: 24, height: 24)
                             .contentShape(Rectangle())
                             .accessibilityLabel("Reorder \(metric.title)")
@@ -484,6 +510,7 @@ extension AppearanceSettingsView {
             }
             .frame(height: Self.listHeight(rows: configuration.order.count, textScale: textScale))
             .scrollContentBackground(.hidden)
+            .accessibilityLabel("Stats")
             .onKeyPress(keys: [.space, .upArrow, .downArrow], action: handleListKey)
 
             Text("At least one stat must remain visible. To reorder stats, including hidden ones, drag a row, or select it and press Option with the Up or Down Arrow. Space shows or hides the selected stat.")
@@ -527,27 +554,26 @@ extension AppearanceSettingsView {
     fileprivate var tabBar: some View {
         HStack(spacing: 2) {
             ForEach(AppearanceTab.allCases) { candidate in
-                Button {
-                    tab = candidate
-                } label: {
-                    Text(candidate.title)
-                        .scaledFont(.headline)
-                        .padding(.vertical, 5)
-                        .frame(maxWidth: .infinity)
-                        .background(
-                            tab == candidate ? Palette.card : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        )
-                        .overlay {
-                            if tab == candidate {
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .stroke(Palette.separator, lineWidth: 1)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(tab == candidate ? [.isSelected] : [])
+                // Not a Button, like the theme rows: the bar is one keyboard
+                // stop, and buttons would add three more when macOS Keyboard
+                // navigation is on.
+                Text(candidate.title)
+                    .scaledFont(.headline)
+                    .foregroundStyle(tab == candidate ? Palette.onSignalBlue : Palette.ink)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity)
+                    // Filled, because the card color on this bar measured
+                    // 1.2:1 and the open tab must be told at 3:1.
+                    .background(
+                        tab == candidate ? Palette.signalBlue : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    )
+                    .contentShape(Rectangle())
+                    .onTapGesture { tab = candidate }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(candidate.title)
+                    .accessibilityAddTraits(tab == candidate ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { tab = candidate }
             }
         }
         .padding(3)
@@ -569,11 +595,30 @@ extension AppearanceSettingsView {
             guard all.indices.contains(index) else { return .handled }
             tabBarRingVisible = true
             tab = all[index]
+            AccessibilityNotification.Announcement("\(all[index].title) section").post()
             return .handled
         }
         .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
         .accessibilityLabel("Appearance sections")
         .accessibilityValue(tab.title)
         .accessibilityHint("Use the Left and Right Arrow keys to change the section")
+    }
+}
+
+/// A list row's text color, which turns to the system's selected-text color
+/// on the blue selection. Ink there measured 3.2:1 and secondary ink 2.2:1.
+private struct ListRowInk: ViewModifier {
+    @Environment(\.backgroundProminence) private var prominence
+    private let color: Color
+
+    init(_ color: Color) {
+        self.color = color
+    }
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(
+            prominence == .increased ? Color(nsColor: .alternateSelectedControlTextColor) : color
+        )
     }
 }

@@ -50,7 +50,10 @@ struct StateGalleryTests {
     @Test func everyTextSizeRendersWithinBounds() async throws {
         let gallery = try GalleryWriter(subdirectory: "text-size")
         for textSize in TextSizePreference.allCases {
-            for state in [GalleryState.connected, .example, .partialFailure, .resilienceAndLowBattery] {
+            for state in [
+                GalleryState.connected, .disconnected, .example, .partialFailure, .noData,
+                .permissionRequired, .charging, .resilienceAndLowBattery,
+            ] {
                 for theme in AppTheme.allCases {
                     for width in [PopoverLayout.minimumWidth, PopoverLayout.maximumWidth] {
                         let render = try await GalleryFixture(state: state, theme: theme, textSize: textSize)

@@ -121,6 +121,10 @@ struct LoginItemRow: View {
                 .tint(Palette.signalBlue)
                 .accessibilityHint(item.caption)
         }
+        // The switch turns itself back off; say why.
+        .onChange(of: item.caption) { _, caption in
+            if item.needsAttention { AccessibilityNotification.Announcement(caption).post() }
+        }
         // The user may have changed the setting in System Settings since.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             item.refresh()

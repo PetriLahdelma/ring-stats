@@ -13,6 +13,12 @@ enum PopoverLayout {
     static let captionWidth: CGFloat = minimumWidth - 48
     static let widthDefaultsKey = "popover-width"
 
+    /// The space above the stats, which holds the status line. It grows only
+    /// once the text outgrows it.
+    static func topPadding(scale: CGFloat) -> CGFloat {
+        max(32, (14 + 12 * scale).rounded())
+    }
+
     /// The nearest width at which the stats strip shows whole tiles: the side
     /// padding plus n tiles with their spacing, never fewer tiles than fit the
     /// minimum width, never more than fit the maximum. A sliced fourth tile at
@@ -88,13 +94,15 @@ enum WindowSizing {
 }
 
 /// What a status-item click does: left-click toggles the popover; right-click
-/// or Control-click opens the native menu.
+/// or Control-click opens the native menu. Anything else is a press from
+/// VoiceOver, Voice Control, or the keyboard, which has no click event of its
+/// own and always toggles: VoiceOver's own keys include Control.
 enum StatusItemClickAction: Equatable {
     case togglePopover
     case showMenu
 
-    static func action(for type: NSEvent.EventType, modifiers: NSEvent.ModifierFlags) -> StatusItemClickAction {
-        type == .rightMouseUp || modifiers.contains(.control) ? .showMenu : .togglePopover
+    static func action(for type: NSEvent.EventType?, modifiers: NSEvent.ModifierFlags) -> StatusItemClickAction {
+        type == .rightMouseUp || (type == .leftMouseUp && modifiers.contains(.control)) ? .showMenu : .togglePopover
     }
 }
 
@@ -114,6 +122,8 @@ final class StatusPopoverPanel: NSPanel {
             backing: .buffered,
             defer: false
         )
+        // Never drawn, as the panel has no title bar; VoiceOver reads it.
+        title = "Ring Stats"
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
@@ -279,11 +289,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func handleStatusItemClick(_ sender: NSStatusBarButton) {
-        guard let event = NSApp.currentEvent else { return }
-        switch StatusItemClickAction.action(for: event.type, modifiers: event.modifierFlags) {
-        case .showMenu:
+        let event = NSApp.currentEvent
+        if let event, StatusItemClickAction.action(for: event.type, modifiers: event.modifierFlags) == .showMenu {
             showContextMenu(for: sender, event: event)
-        case .togglePopover:
+        } else {
             togglePopover(relativeTo: sender)
         }
     }
@@ -714,7 +723,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func reauthorizeFromMenu(_ sender: NSMenuItem) {
-        Task { await model.reauthorize(metrics: visibleMetrics) }
+        Task { await model.reauthorizeAndAnnounce(metrics: visibleMetrics) }
     }
 
     @objc private func refreshFromMenu(_ sender: NSMenuItem) {
