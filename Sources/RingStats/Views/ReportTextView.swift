@@ -3,11 +3,16 @@ import SwiftUI
 
 /// Read-only text that scrolls. A SwiftUI `ScrollView` of `Text` cannot take
 /// keyboard focus, so without a pointer most of a long report was out of
-/// reach. A native text view is a Tab stop, scrolls with the arrow and page
-/// keys, and lets VoiceOver read it line by line.
+/// reach. A native text view scrolls from the keyboard, and VoiceOver can
+/// read it line by line.
+///
+/// With macOS Keyboard navigation on, the text view is the Tab stop. With it
+/// off, `KeyboardReachable` makes its container one, like the app's other controls;
+/// on macOS 15, Tab passed over the button before a native view.
 struct ReportTextView: NSViewRepresentable {
     let text: String
     let fontSize: CGFloat
+    let scroller: ReportScroller
     /// Whether keyboard focus is on the text, so its container draws the ring.
     @Binding var keyboardFocused: Bool
 
@@ -29,6 +34,7 @@ struct ReportTextView: NSViewRepresentable {
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.documentView = textView
+        scroller.textView = textView
         update(textView)
         return scrollView
     }
@@ -48,9 +54,35 @@ struct ReportTextView: NSViewRepresentable {
     }
 }
 
+/// Scrolls the report for the keys its SwiftUI container receives.
+@MainActor
+final class ReportScroller {
+    weak var textView: NSTextView?
+
+    static let keys: Set<KeyEquivalent> = [.upArrow, .downArrow, .pageUp, .pageDown, .home, .end]
+
+    func handle(_ key: KeyEquivalent) -> KeyPress.Result {
+        guard let textView else { return .ignored }
+        switch key {
+        case .upArrow: textView.scrollLineUp(nil)
+        case .downArrow: textView.scrollLineDown(nil)
+        case .pageUp: textView.scrollPageUp(nil)
+        case .pageDown: textView.scrollPageDown(nil)
+        case .home: textView.scrollToBeginningOfDocument(nil)
+        case .end: textView.scrollToEndOfDocument(nil)
+        default: return .ignored
+        }
+        return .handled
+    }
+}
+
 /// A text view that passes on the keys a read-only text has no use for.
 final class ReadOnlyTextView: NSTextView {
     var onKeyboardFocus: (Bool) -> Void = { _ in }
+
+    override var canBecomeKeyView: Bool {
+        NSApplication.shared.isFullKeyboardAccessEnabled && super.canBecomeKeyView
+    }
 
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()

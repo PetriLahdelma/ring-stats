@@ -10,6 +10,7 @@ struct DiagnosticsView: View {
     @State private var report = ""
     @State private var copied = false
     @State private var reportFocused = false
+    @State private var scroller = ReportScroller()
     @Environment(\.textScale) private var textScale
 
     static let baseSize = CGSize(width: 560, height: 520)
@@ -24,6 +25,7 @@ struct DiagnosticsView: View {
             ReportTextView(
                 text: report,
                 fontSize: (ScaledTextStyle.caption.baseSize * textScale).rounded(),
+                scroller: scroller,
                 keyboardFocused: $reportFocused
             )
             .background(Palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -32,6 +34,12 @@ struct DiagnosticsView: View {
                     FocusRing(theme: .ringStats, cornerRadius: 10, outset: 3)
                 }
             }
+            .modifier(KeyboardReachable(
+                theme: .ringStats,
+                cornerRadius: 10,
+                outset: 3,
+                keys: ReportScroller.keys
+            ) { scroller.handle($0.key) })
             HStack {
                 Button(action: regenerate) { Text("Refresh Report").scaledFont(.body) }
                     .keyboardActivatable(action: regenerate)

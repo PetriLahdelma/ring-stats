@@ -81,7 +81,10 @@ struct AccessibilityTextTests {
     /// The report scrolls with the arrow keys and lets Tab and Escape out.
     @Test func theDiagnosticsReportScrollsFromTheKeyboard() throws {
         let lines = (1...200).map { "line \($0)" }.joined(separator: "\n")
-        let hosting = NSHostingView(rootView: ReportTextView(text: lines, fontSize: 10, keyboardFocused: .constant(false)))
+        let scroller = ReportScroller()
+        let hosting = NSHostingView(rootView: ReportTextView(
+            text: lines, fontSize: 10, scroller: scroller, keyboardFocused: .constant(false)
+        ))
         hosting.frame = NSRect(x: 0, y: 0, width: 400, height: 200)
         let window = EscapeClosingWindow(contentRect: hosting.frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -95,6 +98,16 @@ struct AccessibilityTextTests {
         let clip = try #require(textView.enclosingScrollView?.contentView)
         #expect(textView.accessibilityLabel() == "Diagnostics report")
         #expect(textView.frame.height > clip.bounds.height)
+        // From the SwiftUI container, with Keyboard navigation off.
+        let start = clip.bounds.minY
+        #expect(scroller.handle(.downArrow) == .handled)
+        #expect(clip.bounds.minY > start)
+        #expect(scroller.handle(.end) == .handled)
+        #expect(clip.bounds.maxY >= textView.frame.maxY - 20)
+        #expect(scroller.handle(.home) == .handled)
+        #expect(clip.bounds.minY <= start + 1)
+        #expect(scroller.handle(.escape) == .ignored)
+        // In the text view itself, after a click or with the setting on.
         #expect(window.makeFirstResponder(textView))
         let top = clip.bounds.minY
         for _ in 0..<5 { textView.moveDown(nil) }
