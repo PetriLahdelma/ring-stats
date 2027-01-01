@@ -803,6 +803,23 @@ struct SnapshotFreshnessTests {
         #expect(model.snapshot.hasData)
     }
 
+    @Test @MainActor func credentialsFoundByARefreshDropTheExample() async {
+        let auth = AuthStub(configured: true, connected: true, startupError: .credentialStore("Locked."))
+        let model = AppViewModel(
+            auth: auth,
+            api: SnapshotStub(results: [.failure(.timedOut)]),
+            descriptor: OuraProvider.descriptor,
+            checkConnectionOnInit: false
+        )
+        await model.updateConnectionState()
+        model.showExample()
+        #expect(model.isShowingExample)
+        await auth.setStartupError(nil)
+        await model.refreshOnOpen(metrics: [.readiness])
+        await model.disconnect()
+        #expect(!model.isShowingExample)
+    }
+
     /// A sign-in that ends by cancellation on its own, not through Cancel,
     /// must not leave the window waiting for a browser.
     @Test @MainActor func aCancelledAuthorizationLeavesTheAuthorizingState() async {

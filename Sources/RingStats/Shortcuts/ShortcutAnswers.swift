@@ -54,7 +54,7 @@ enum ShortcutAnswers {
         for metric: Metric,
         model: AppViewModel,
         requested: Set<Metric>,
-        now: Date = Date()
+        now: () -> Date = { Date() }
     ) async throws(ShortcutFailure) -> ShortcutAnswer<String> {
         try await refresh(model: model, metrics: requested.union([metric]))
         guard let reading = model.snapshot.readings[metric] else {
@@ -62,7 +62,7 @@ enum ShortcutAnswers {
         }
         switch reading.availability {
         case .available, .stale:
-            return ShortcutAnswer(value: reading.value, dialog: dialog(for: metric, reading: reading, now: now))
+            return ShortcutAnswer(value: reading.value, dialog: dialog(for: metric, reading: reading, now: now()))
         case .permissionRequired:
             throw .needsAccess(metric)
         case .noData:

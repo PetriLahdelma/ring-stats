@@ -205,6 +205,8 @@ final class AppViewModel: ObservableObject {
             }
             return
         }
+        // As in updateConnectionState: this path can find the connection first.
+        exampleRequested = false
         if policy == .ifStale, snapshot.isFresh(for: metrics, at: now(), ttl: refreshTTL) {
             state = .connected
             errorMessage = nil

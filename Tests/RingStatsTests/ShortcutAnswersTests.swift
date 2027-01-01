@@ -69,7 +69,7 @@ struct ShortcutAnswersTests {
             checkConnectionOnInit: false
         )
 
-        let answer = try await ShortcutAnswers.reading(for: .readiness, model: model, requested: [.readiness], now: now)
+        let answer = try await ShortcutAnswers.reading(for: .readiness, model: model, requested: [.readiness], now: { now })
 
         #expect(answer.dialog == "Readiness 84, Good, from yesterday.")
     }

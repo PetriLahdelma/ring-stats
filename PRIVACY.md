@@ -114,8 +114,8 @@ application.
 Health responses disappear when the in-memory application state is replaced or
 the app quits. When a refresh fails, entirely or for individual statistics, the
 previous in-memory values stay on screen marked as stale until a later
-refresh succeeds or the app quits; values of individual statistics are dropped
-after a day. Choosing **Disconnect & Delete Local Data** attempts to revoke
+refresh succeeds or the app quits; a statistic that
+keeps failing while others refresh is dropped after a day. Choosing **Disconnect & Delete Local Data** attempts to revoke
 the current Oura authorization and removes the saved Client ID, Client Secret,
 current and queued access tokens, and refresh token from the macOS Keychain. Local display
 preferences remain in `UserDefaults` until the preference domain is removed.

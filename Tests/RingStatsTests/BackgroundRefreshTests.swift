@@ -422,6 +422,28 @@ struct BackgroundRefreshTests {
         #expect(watcher.announcements == 1)
     }
 
+    /// After the clock is set back the old data has a later time than the
+    /// failed attempt, which must still count.
+    @Test func aFailedAttemptCountsAfterTheClockIsSetBack() async {
+        let clock = LockedClock(now)
+        let api = SnapshotStub(results: [
+            .success(snapshot(battery: nil, at: now)), .failure(.timedOut), .failure(.timedOut),
+        ])
+        let model = AppViewModel(
+            auth: AuthStub(configured: true, connected: true), api: api, descriptor: OuraProvider.descriptor,
+            now: { clock.value }, checkConnectionOnInit: false
+        )
+        let refresher = BackgroundRefresher(
+            model: model, power: FixedPower(isConstrained: true), metrics: { [.readiness] }, now: { clock.value }
+        )
+        #expect(await refresher.runOnce())
+        clock.value -= 86_400
+        #expect(await refresher.runOnce())
+        clock.value += 1_800
+        #expect(!(await refresher.runOnce()))
+        #expect(await api.callCount == 2)
+    }
+
     /// Scores that arrived in quiet hours with the notification off are old
     /// news by the time it is turned on.
     @Test func turningScoresOnAfterQuietHoursAnnouncesNothingOld() async throws {
