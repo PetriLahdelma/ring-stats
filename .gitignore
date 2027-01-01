@@ -56,3 +56,6 @@ venv/
 
 # AFP/SMB temporary copies
 .!*!*
+
+# VoiceOver trial dependencies
+Tests/VoiceOver/node_modules/
