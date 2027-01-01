@@ -209,6 +209,7 @@ struct RefreshStatusView: View {
                 .accessibilityLabel(status.accessibility)
                 .accessibilityHint(status.isRetryable ? "Refreshes the stats now" : "")
                 .accessibilitySortPriority(1)
+                .accessibilityHidden(!isVisible)
                 .linkCursor(status.isRetryable && isVisible)
                 .keyboardActivatable(
                     theme: theme,
@@ -219,7 +220,6 @@ struct RefreshStatusView: View {
                 .disabled(!isVisible)
                 .opacity(isVisible ? 1 : 0)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: isVisible)
-                .accessibilityHidden(!isVisible)
             }
         }
     }
