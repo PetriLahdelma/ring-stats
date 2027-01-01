@@ -121,7 +121,7 @@ Holographic is measured against the darkest pixel of the bundled marble, pink
 | Ink `#181B1F` | Values and titles | 15.34:1 | 4.5:1 |
 | Ink at 62% | Details and status | 4.65:1 | 4.5:1 |
 | Ink at 68% | Charging state | 5.64:1 | 4.5:1 |
-| Alert text `#B23A2E` | "Not updated", failures | 5.27:1 | 4.5:1 |
+| Alert text `#B23A2E` | "Stale", failures | 5.27:1 | 4.5:1 |
 | Alert `#E05C4E` | Low-battery icon only | 3.21:1 | 3:1 (non-text) |
 | Signal blue `#375377` | Arcs, actions | 6.99:1 | 3:1 |
 | White | Landscape values and titles | 6.37:1 worst, 9.08:1 typical | 4.5:1 |

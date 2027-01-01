@@ -46,22 +46,23 @@ enum ShortcutFailure: Error, Equatable {
 
 /// Answers Shortcuts actions from the running app's model. Values are read from
 /// memory, after the same refresh a popover open would do, so nothing is
-/// written to disk. The refresh includes the popover's visible stats, so a
-/// Shortcut does not leave the popover with a partial snapshot.
+/// written to disk. The refresh includes the stats the popover and the menu bar
+/// show, so a Shortcut does not leave either with a partial snapshot.
 @MainActor
 enum ShortcutAnswers {
     static func reading(
         for metric: Metric,
         model: AppViewModel,
-        visible: [Metric]
+        requested: Set<Metric>,
+        now: Date = Date()
     ) async throws(ShortcutFailure) -> ShortcutAnswer<String> {
-        try await refresh(model: model, metrics: Set(visible).union([metric]))
+        try await refresh(model: model, metrics: requested.union([metric]))
         guard let reading = model.snapshot.readings[metric] else {
             throw .unavailable(metric)
         }
         switch reading.availability {
         case .available, .stale:
-            return ShortcutAnswer(value: reading.value, dialog: dialog(for: metric, reading: reading))
+            return ShortcutAnswer(value: reading.value, dialog: dialog(for: metric, reading: reading, now: now))
         case .permissionRequired:
             throw .needsAccess(metric)
         case .noData:
@@ -71,9 +72,9 @@ enum ShortcutAnswers {
         }
     }
 
-    static func battery(model: AppViewModel, visible: [Metric]) async throws(ShortcutFailure) -> ShortcutAnswer<Int> {
+    static func battery(model: AppViewModel, requested: Set<Metric>) async throws(ShortcutFailure) -> ShortcutAnswer<Int> {
         guard model.descriptor.capabilities.reportsBattery else { throw .batteryNotReported }
-        try await refresh(model: model, metrics: Set(visible))
+        try await refresh(model: model, metrics: requested)
         guard let battery = model.snapshot.battery, let level = battery.level else {
             throw model.snapshot.batteryNeedsPermission ? .needsBatteryAccess : .batteryUnavailable
         }
@@ -97,10 +98,15 @@ enum ShortcutAnswers {
         if model.state == .authorizationExpired { throw .authorizationExpired }
     }
 
-    private static func dialog(for metric: Metric, reading: MetricReading) -> String {
+    private static func dialog(for metric: Metric, reading: MetricReading, now: Date) -> String {
         var sentence = switch metric {
         case .heartRate: "\(metric.title) \(reading.value) bpm"
         default: "\(metric.title) \(reading.value)" + (reading.detail.map { ", \($0)" } ?? "")
+        }
+        // Before the morning sync the newest score is an earlier day's. The
+        // popover labels it; a spoken answer must too.
+        if let earlier = MetricGauge.earlierDayLabel(sourceDay: reading.sourceDay, now: now) {
+            sentence += ", from \(earlier)"
         }
         if reading.availability == .stale {
             sentence += ". The latest refresh failed, so this is the last known value"

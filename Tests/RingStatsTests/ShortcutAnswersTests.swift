@@ -44,10 +44,34 @@ struct ShortcutAnswersTests {
             .sleep: MetricReading(value: "78", detail: "Good", score: 78),
         ]))])
 
-        let answer = try await ShortcutAnswers.reading(for: .readiness, model: model, visible: [.readiness, .sleep])
+        let answer = try await ShortcutAnswers.reading(for: .readiness, model: model, requested: [.readiness, .sleep])
 
         #expect(answer == ShortcutAnswer(value: "84", dialog: "Readiness 84, Good."))
         #expect(await api.requestedMetrics == [[.readiness, .sleep]])
+    }
+
+    /// Before the morning sync the newest score is yesterday's, and a spoken
+    /// answer must not pass it off as today's.
+    @Test func anEarlierDaysScoreSaysSo() async throws {
+        let calendar = Calendar.current
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 19, hour: 7)))
+        let yesterday = QueryDates.dayString(for: now.addingTimeInterval(-24 * 3_600))
+        let api = SnapshotStub(results: [.success(HealthSnapshot(
+            readings: [.readiness: MetricReading(value: "84", detail: "Good", score: 84, sourceDay: yesterday)],
+            battery: nil,
+            fetchedAt: now
+        ))])
+        let model = AppViewModel(
+            auth: AuthStub(configured: true, connected: true),
+            api: api,
+            descriptor: OuraProvider.descriptor,
+            now: { now },
+            checkConnectionOnInit: false
+        )
+
+        let answer = try await ShortcutAnswers.reading(for: .readiness, model: model, requested: [.readiness], now: now)
+
+        #expect(answer.dialog == "Readiness 84, Good, from yesterday.")
     }
 
     @Test func hiddenStatIsFetchedWithTheVisibleOnes() async throws {
@@ -56,7 +80,7 @@ struct ShortcutAnswersTests {
             .heartRate: MetricReading(value: "58", detail: "bpm", score: nil),
         ]))])
 
-        let answer = try await ShortcutAnswers.reading(for: .heartRate, model: model, visible: [.readiness])
+        let answer = try await ShortcutAnswers.reading(for: .heartRate, model: model, requested: [.readiness])
 
         #expect(answer.dialog == "Heart rate 58 bpm.")
         #expect(await api.requestedMetrics == [[.readiness, .heartRate]])
@@ -67,7 +91,7 @@ struct ShortcutAnswersTests {
         let (model, api) = model(results: [.success(first)])
         await model.refreshNow(metrics: [.readiness])
 
-        _ = try await ShortcutAnswers.reading(for: .readiness, model: model, visible: [.readiness])
+        _ = try await ShortcutAnswers.reading(for: .readiness, model: model, requested: [.readiness])
 
         #expect(await api.callCount == 1)
     }
@@ -79,10 +103,10 @@ struct ShortcutAnswersTests {
         ]))])
 
         await #expect(throws: ShortcutFailure.needsAccess(.stress)) {
-            try await ShortcutAnswers.reading(for: .stress, model: model, visible: [.stress, .sleep])
+            try await ShortcutAnswers.reading(for: .stress, model: model, requested: [.stress, .sleep])
         }
         await #expect(throws: ShortcutFailure.noData(.sleep)) {
-            try await ShortcutAnswers.reading(for: .sleep, model: model, visible: [.stress, .sleep])
+            try await ShortcutAnswers.reading(for: .sleep, model: model, requested: [.stress, .sleep])
         }
     }
 
@@ -90,7 +114,7 @@ struct ShortcutAnswersTests {
         let (model, api) = model(connected: false, results: [])
 
         await #expect(throws: ShortcutFailure.notConnected) {
-            try await ShortcutAnswers.reading(for: .readiness, model: model, visible: [.readiness])
+            try await ShortcutAnswers.reading(for: .readiness, model: model, requested: [.readiness])
         }
         #expect(await api.callCount == 0)
     }
@@ -99,7 +123,7 @@ struct ShortcutAnswersTests {
         let (model, _) = model(results: [.failure(.authenticationRequired)])
 
         await #expect(throws: ShortcutFailure.authorizationExpired) {
-            try await ShortcutAnswers.reading(for: .readiness, model: model, visible: [.readiness])
+            try await ShortcutAnswers.reading(for: .readiness, model: model, requested: [.readiness])
         }
     }
 
@@ -109,7 +133,7 @@ struct ShortcutAnswersTests {
             battery: BatteryReading(level: 64, isCharging: true)
         ))])
 
-        let answer = try await ShortcutAnswers.battery(model: model, visible: [.readiness])
+        let answer = try await ShortcutAnswers.battery(model: model, requested: [.readiness])
 
         #expect(answer == ShortcutAnswer(value: 64, dialog: "Ring battery 64%, charging."))
     }
@@ -121,7 +145,7 @@ struct ShortcutAnswersTests {
         ))])
 
         await #expect(throws: ShortcutFailure.needsBatteryAccess) {
-            try await ShortcutAnswers.battery(model: model, visible: [.readiness])
+            try await ShortcutAnswers.battery(model: model, requested: [.readiness])
         }
     }
 

@@ -159,8 +159,13 @@ final class LowBatteryWatcher {
         }
         let notifier = notifier
         let quiet = settings.quietHours?.contains(now) ?? false
-        if settings.lowBattery, !quiet,
-           let level = alert?.evaluate(snapshot.battery, isStale: snapshot.batteryIsStale) {
+        // Every reading is evaluated, also while the alert may not speak, so a
+        // charge during quiet hours still re-arms it.
+        if let level = alert?.evaluate(
+            snapshot.battery,
+            isStale: snapshot.batteryIsStale,
+            mayAnnounce: settings.lowBattery && !quiet
+        ) {
             announcedLevels.append(level)
             DiagnosticsLog.shared.record(.lowBatteryNotified)
             Task { await notifier.notifyLowBattery(level: level) }
@@ -171,7 +176,8 @@ final class LowBatteryWatcher {
                isStale: snapshot.batteryIsStale,
                now: now,
                quietHours: settings.quietHours ?? .default,
-               threshold: settings.threshold
+               threshold: settings.threshold,
+               mayAnnounce: !quiet
            ) {
             bedtimeProjections.append(projected)
             DiagnosticsLog.shared.record(.chargeBeforeBedNotified)
@@ -181,11 +187,13 @@ final class LowBatteryWatcher {
 }
 
 /// Says once a day that today's scores have arrived, after a refresh that
-/// found them missing. Opt-in; the notification names no value.
+/// found them missing. During quiet hours it waits, like the low battery
+/// alert. Opt-in; the notification names no value.
 @MainActor
 final class ScoresArrivedWatcher {
     private let notifier: any LowBatteryNotifying
     private let isEnabled: @MainActor () -> Bool
+    private let quietHours: @MainActor () -> QuietHours?
     private let now: @MainActor () -> Date
     private var arrival = ScoresArrival()
     private var subscription: AnyCancellable?
@@ -196,10 +204,12 @@ final class ScoresArrivedWatcher {
         model: AppViewModel,
         notifier: any LowBatteryNotifying = UserNotificationsNotifier(),
         isEnabled: @escaping @MainActor () -> Bool = { ScoresNotificationPreference.isEnabled },
+        quietHours: @escaping @MainActor () -> QuietHours? = { LowBatteryPreference.quietHours },
         now: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.notifier = notifier
         self.isEnabled = isEnabled
+        self.quietHours = quietHours
         self.now = now
         subscription = model.$snapshot.sink { [weak self] snapshot in
             MainActor.assumeIsolated { self?.evaluate(snapshot) }
@@ -209,7 +219,9 @@ final class ScoresArrivedWatcher {
     private func evaluate(_ snapshot: HealthSnapshot) {
         // The tracker runs even while disabled, so turning the switch on at
         // noon does not announce scores that were already there.
-        let arrived = arrival.evaluate(snapshot, now: now())
+        let now = now()
+        let quiet = quietHours()?.contains(now) ?? false
+        let arrived = arrival.evaluate(snapshot, now: now, mayAnnounce: !quiet)
         guard arrived, isEnabled() else { return }
         announcements += 1
         DiagnosticsLog.shared.record(.scoresArrivedNotified)

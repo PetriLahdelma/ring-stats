@@ -84,6 +84,13 @@ struct MenuPopoverView: View {
         }
     }
 
+    /// Every visible stat was denied. Oura answers a lapsed membership the
+    /// same way as a missing permission, and reauthorizing cannot fix that.
+    private var everythingDenied: Bool {
+        let visible = metricConfiguration.visibleMetrics
+        return !visible.isEmpty && missingPermissionMetrics.count == visible.count
+    }
+
     private var permissionActionTitle: String {
         switch (missingPermissionMetrics.count, batteryNeedsAccess) {
         case (0, true): "Enable Battery Access"
@@ -484,19 +491,27 @@ struct MenuPopoverView: View {
                         Spacer(minLength: 0)
                     }
                 }
+                if everythingDenied {
+                    Text("\(model.descriptor.displayName) denied access to every stat. Grant access again, or, if you already have, check that your \(model.descriptor.displayName) Membership is active.")
+                        .scaledFont(size: 11)
+                        .foregroundStyle(theme.secondaryContent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: PopoverLayout.captionWidth * textScale, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if hasMissingPermissions {
                     Button {
-                        Task { await model.reauthorize(metrics: Set(metricConfiguration.visibleMetrics)) }
+                        Task { await model.reauthorize(metrics: RequestedMetrics.current) }
                     } label: {
                         Label(
-                            model.loading ? "Opening \(model.descriptor.displayName)…" : permissionActionTitle,
+                            model.isAuthorizing ? "Opening \(model.descriptor.displayName)…" : permissionActionTitle,
                             systemImage: "exclamationmark.circle"
                         )
                         .scaledFont(size: 12, weight: .semibold)
                     }
                     .buttonStyle(.themedAction(theme))
                     .keyboardActivatable(theme: theme) {
-                        Task { await model.reauthorize(metrics: Set(metricConfiguration.visibleMetrics)) }
+                        Task { await model.reauthorize(metrics: RequestedMetrics.current) }
                     }
                     .disabled(model.loading)
                     .accessibilityHint("Opens \(model.descriptor.displayName) authorization to grant the missing data permission")

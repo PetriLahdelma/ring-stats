@@ -154,8 +154,11 @@ package actor OuraAPI: SnapshotFetching {
         }
 
         // A successful empty response is still a success: only when every
-        // request failed is the whole refresh a failure.
-        guard !readings.isEmpty || battery != nil || failures.count < metrics.count + 1 else {
+        // request failed is the whole refresh a failure. Access denied to
+        // everything is an answer too: the tiles then say so and offer to
+        // reauthorize, where a failed refresh would only offer Retry.
+        let deniedEverything = !metrics.isEmpty && failures.allSatisfy { $0 == .insufficientScope }
+        guard !readings.isEmpty || battery != nil || failures.count < metrics.count + 1 || deniedEverything else {
             throw Self.preferredError(from: failures)
                 ?? RingStatsError.server("No Oura data was available. Open the Oura phone app to sync, then try again.")
         }

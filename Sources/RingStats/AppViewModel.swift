@@ -22,6 +22,7 @@ final class AppViewModel: ObservableObject {
     var configured: Bool { state.isConfigured }
     var loading: Bool { state.isLoading }
     var isRefreshing: Bool { state == .refreshing }
+    var isAuthorizing: Bool { state == .authorizing }
     var refreshInterval: TimeInterval { refreshTTL }
     var lastUpdatedAt: Date? { snapshot.hasData ? snapshot.fetchedAt : nil }
     /// When the last refresh ran, whether or not it succeeded.
@@ -49,6 +50,12 @@ final class AppViewModel: ObservableObject {
     private var activeRefreshPolicy: RefreshPolicy?
     private var authorizationTask: Task<Void, Never>?
     private var authorizationOperationID: UUID?
+    /// The message shown for credentials that could not be read, so that it
+    /// is cleared, and only it, once they can.
+    private var startupErrorMessage: String?
+    /// Until when opening the popover must not fetch, after the provider rate
+    /// limited a whole refresh. An explicit refresh ignores it.
+    private var rateLimitedUntil: Date?
     private var isDisconnecting = false
     private var operationGeneration: UInt64 = 0
     /// Operations currently waiting for another refresh or authorization to
@@ -88,11 +95,7 @@ final class AppViewModel: ObservableObject {
         // replace .authorizing or .refreshing with the resting state: the
         // Connection window keys its Cancel button and fields on it.
         guard authorizationTask == nil, refreshTask == nil else { return }
-        if let startupError = await auth.startupError {
-            errorMessage = describe(startupError)
-            state = .failed(message: describe(startupError), connected: false, configured: true)
-            return
-        }
+        guard savedCredentialsAreReadable(startupError: await auth.startupError) else { return }
         let configured = await auth.isConfigured
         let connected = await auth.isConnected
         // The example can be opened before a saved connection is found; it
@@ -102,6 +105,21 @@ final class AppViewModel: ObservableObject {
         // would read as merely configured; keep the more useful state.
         if state == .authorizationExpired, !connected { return }
         state = Self.connectionState(configured: configured, connected: connected)
+    }
+
+    /// Reports credentials that cannot be read, and takes the report back once
+    /// they can: the account tries again every time it is asked.
+    private func savedCredentialsAreReadable(startupError: RingStatsError?) -> Bool {
+        if let startupError {
+            let message = describe(startupError)
+            startupErrorMessage = message
+            errorMessage = message
+            state = .failed(message: message, connected: false, configured: true)
+            return false
+        }
+        if let startupErrorMessage, errorMessage == startupErrorMessage { errorMessage = nil }
+        startupErrorMessage = nil
+        return true
     }
 
     /// Refreshes when the current snapshot is older than the TTL. Call this every
@@ -172,6 +190,9 @@ final class AppViewModel: ObservableObject {
         policy: RefreshPolicy,
         generation: UInt64
     ) async {
+        let startupError = await auth.startupError
+        guard operationIsCurrent(generation) else { return }
+        guard savedCredentialsAreReadable(startupError: startupError) else { return }
         let configured = await auth.isConfigured
         guard operationIsCurrent(generation) else { return }
         let connected = await auth.isConnected
@@ -187,6 +208,13 @@ final class AppViewModel: ObservableObject {
         if policy == .ifStale, snapshot.isFresh(for: metrics, at: now(), ttl: refreshTTL) {
             state = .connected
             errorMessage = nil
+            return
+        }
+        let rateLimitWait = rateLimitedUntil?.timeIntervalSince(now()) ?? 0
+        if policy == .ifStale, rateLimitWait > 0, rateLimitWait <= Self.maximumRetryDelay {
+            // The last refresh was refused as a whole; its failure is still
+            // what the status line shows.
+            if !state.isConnected { state = .connected }
             return
         }
 
@@ -209,6 +237,10 @@ final class AppViewModel: ObservableObject {
             guard operationIsCurrent(generation) else { return }
             errorMessage = describe(error)
             lastRefreshOutcome = .failed(at: now())
+            if case .rateLimited(let retryAfter) = error as? RingStatsError {
+                let delay = max(HealthSnapshot.failureRetryInterval, min(retryAfter ?? 0, Self.maximumRetryDelay))
+                rateLimitedUntil = now().addingTimeInterval(delay)
+            }
             DiagnosticsLog.shared.record(.refreshFailed(Self.classified(error)))
             let configured = await auth.isConfigured
             guard operationIsCurrent(generation) else { return }
@@ -311,7 +343,12 @@ final class AppViewModel: ObservableObject {
             if error is CancellationError {
                 DiagnosticsLog.shared.record(.authorizationCancelled)
                 errorMessage = nil
-                await updateConnectionState()
+                // Not updateConnectionState(), which leaves the state alone
+                // while this authorization is still registered as running.
+                let configured = await auth.isConfigured
+                let connected = await auth.isConnected
+                guard operationIsCurrent(generation) else { return }
+                state = Self.connectionState(configured: configured, connected: connected)
                 return
             }
             errorMessage = describe(error)
@@ -336,6 +373,7 @@ final class AppViewModel: ObservableObject {
         let merged = refreshed.merging(previous: snapshot)
         snapshot = merged
         errorMessage = nil
+        rateLimitedUntil = nil
         if merged.hasTransientFailures {
             lastRefreshOutcome = .partial(at: merged.fetchedAt)
             DiagnosticsLog.shared.record(
@@ -346,6 +384,9 @@ final class AppViewModel: ObservableObject {
             DiagnosticsLog.shared.record(.refreshSucceeded(metrics: merged.coveredMetrics))
         }
     }
+
+    /// The longest Retry-After the app honors.
+    private static let maximumRetryDelay: TimeInterval = 3_600
 
     private static func classified(_ error: any Error) -> RingStatsError {
         (error as? RingStatsError) ?? .transport("")
@@ -371,6 +412,7 @@ final class AppViewModel: ObservableObject {
         activeRefreshPolicy = nil
         snapshot = .empty
         lastRefreshOutcome = .none
+        rateLimitedUntil = nil
         do {
             try await auth.disconnect()
             errorMessage = nil

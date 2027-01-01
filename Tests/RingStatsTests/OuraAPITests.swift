@@ -283,5 +283,20 @@ extension HTTPStubbedTests {
             #expect(snapshot.readings[.resilience]?.value == "Solid")
             #expect(snapshot.readings[.resilience]?.sourceDay == "2026-09-25")
         }
+
+        /// Oura answers 403 both for a permission that was not granted and for
+        /// a lapsed membership. When that covers everything, the tiles say so
+        /// instead of the refresh failing with only a Retry.
+        @Test func accessDeniedToEverythingIsAnAnswer() async throws {
+            let recorder = HTTPStubRecorder { request in stubResponse(request, 403, "{}") }
+            let api = OuraAPI(auth: AccessTokenStub(tokens: ["access"]), session: recorder.session)
+
+            let snapshot = try await api.fetchSnapshot(metrics: [.readiness, .stress], now: Date())
+
+            #expect(snapshot.readings.values.allSatisfy { $0.availability == .permissionRequired })
+            #expect(snapshot.readings.count == 2)
+            #expect(snapshot.batteryNeedsPermission)
+            #expect(!snapshot.hasTransientFailures)
+        }
     }
 }

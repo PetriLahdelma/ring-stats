@@ -103,11 +103,7 @@ struct MetricGauge: View {
     /// "yesterday" or a short date for a source day before today; nil for today.
     nonisolated static func earlierDayLabel(sourceDay: String?, now: Date, calendar: Calendar = .current) -> String? {
         guard let sourceDay, sourceDay != QueryDates.dayString(for: now, calendar: calendar) else { return nil }
-        let parser = DateFormatter()
-        parser.calendar = calendar
-        parser.timeZone = calendar.timeZone
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "yyyy-MM-dd"
+        let parser = QueryDates.dayFormatter(timeZone: calendar.timeZone)
         guard let day = parser.date(from: sourceDay) else { return sourceDay }
         if calendar.isDate(day, inSameDayAs: calendar.date(byAdding: .day, value: -1, to: now) ?? now) {
             return "yesterday"

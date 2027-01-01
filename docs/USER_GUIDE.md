@@ -46,7 +46,8 @@ phone, usually after you wake up; when every tile is waiting, the popover says
 so under the stats. A tile says **Needs access** when the stat is not covered
 by the permissions you granted; click **Enable … Access** under the stats to
 grant it, or choose **Reauthorize Permissions** from the menu, which does the
-same.
+same. When every tile says so although you granted access, check that your Oura
+Membership is active: Oura stops sharing data with apps when it lapses.
 
 Before you connect, **See an Example** fills the popover with made-up values,
 labeled "Example values, not your data". **Close Example** or connecting
@@ -107,7 +108,8 @@ and Right Arrow keys change the tab.
   first time you turn one on. **Low battery alert** notifies you once when
   the ring drops below the level you choose (10% to 30%, 20% by default), and
   not again until it has charged. **Quiet hours** hold notifications between
-  the hours you set; a ring that is still low afterwards is announced then.
+  the hours you set; a ring that is still low, or scores that arrived, are
+  announced afterwards.
   **Charge before bed** watches today's drain and, in the evening, suggests
   charging when the ring would be low by morning. **Today's scores are in**
   notifies you once a day when the morning sync lands, without naming a
@@ -115,7 +117,8 @@ and Right Arrow keys change the tab.
 - **In the menu bar.** A value beside the icon, so a glance needs no click:
   Nothing, Readiness, Sleep, Activity, Heart rate, or the battery percentage
   only when it is low. Anyone who sees your screen sees it too, which is why
-  it is off by default.
+  it is off by default. The chosen stat is fetched even if it is hidden in
+  the popover.
 - **Stats.** Tick a stat to show it, untick to hide it. Drag the handle at
   the right of a row to reorder, or select a row and press Option with the
   Up or Down Arrow. At least one stat must stay visible. Hidden stats are
@@ -198,15 +201,16 @@ in the menu, ⌘R, or a click on the status line fetches immediately.
 The status line never hides a problem. After a failed update it reads
 "Update failed · 1h ago · Retry", and Retry is a click away. A stat that
 fails to refresh while others succeed keeps its last value and shows its
-age, for example "Stale · 2h". The battery reading is kept for a day and
-then dropped rather than shown stale.
+age, for example "Stale · 2h". Values kept this way, including the
+battery, are dropped after a day.
 
 ## Shortcuts
 
 Two actions appear in the Shortcuts app under Ring Stats, and through
 Shortcuts in Raycast, Alfred, and Stream Deck:
 
-- **Get Ring Stat** returns today's value for a stat you name. It fetches the
+- **Get Ring Stat** returns the latest value for a stat you name, and
+  says so when it is from an earlier day. It fetches the
   stat even if it is hidden in Appearance.
 - **Get Ring Battery** returns the ring's battery percentage.
 

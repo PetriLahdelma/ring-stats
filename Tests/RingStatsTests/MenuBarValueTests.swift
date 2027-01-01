@@ -54,6 +54,15 @@ struct MenuBarValueTests {
         #expect(MenuBarValuePreference.choices(for: heartRateOnly) == [.nothing, .heartRate])
     }
 
+    /// The menu bar stat may be hidden in the popover; it is still fetched,
+    /// and its permission is still requested.
+    @Test func requestedStatsIncludeTheMenuBarOne() {
+        let configuration = MetricConfiguration(order: Metric.allCases, hidden: [.heartRate, .resilience]).encoded
+        #expect(!RequestedMetrics.resolve(configuration: configuration, menuBarValue: nil).contains(.heartRate))
+        let requested = RequestedMetrics.resolve(configuration: configuration, menuBarValue: "heart-rate")
+        #expect(requested == [.readiness, .sleep, .activity, .stress, .heartRate])
+    }
+
     @Test func everyChoiceHasATitle() {
         for choice in MenuBarValuePreference.allCases {
             #expect(!choice.title.isEmpty && choice.title != choice.rawValue, "\(choice)")
