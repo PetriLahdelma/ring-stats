@@ -5,9 +5,8 @@
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { voiceOver, macOSActivateId } = require("@guidepup/guidepup");
+const { voiceOver } = require("@guidepup/guidepup");
 
-const bundleID = "com.digitaltableteur.ringstats";
 const app = path.resolve(process.argv[2] ?? "dist/Ring Stats.app");
 const output = path.resolve(process.argv[3] ?? ".build/voiceover");
 const transcript = [];
@@ -49,11 +48,11 @@ function expect(condition, message) {
 
 async function main() {
   fs.mkdirSync(output, { recursive: true });
-  execFileSync("/usr/bin/open", ["-n", app]);
-  await pause(4_000);
   await voiceOver.start({ capture: true });
-  await macOSActivateId(bundleID);
-  await pause(1_000);
+  // Opening it brings it to the front. Guidepup's own activate command sends
+  // the app an Apple event, which macOS asks a person to allow.
+  execFileSync("/usr/bin/open", [app]);
+  await pause(5_000);
 
   note("# Setup window");
   screenshot("1-setup-window");
