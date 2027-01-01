@@ -53,5 +53,8 @@ struct TextSizeSliderTests {
         #expect(slider.doubleValue == 1)
         #expect(slider.accessibilityValueDescription() == "Large")
         #expect(slider.accessibilityLabel() == "Text size")
+        // The cell is the element VoiceOver is given.
+        #expect(slider.cell?.accessibilityLabel() == "Text size")
+        #expect(slider.cell?.accessibilityValueDescription() == "Large")
     }
 }

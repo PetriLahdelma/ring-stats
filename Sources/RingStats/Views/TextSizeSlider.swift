@@ -38,7 +38,10 @@ struct SteppedSlider: NSViewRepresentable {
         slider.numberOfTickMarks = Self.sizes.count
         slider.allowsTickMarkValuesOnly = true
         slider.isContinuous = false
+        // VoiceOver is given the slider's cell, not the slider, so both are
+        // named.
         slider.setAccessibilityLabel("Text size")
+        slider.cell?.setAccessibilityLabel("Text size")
         slider.setAccessibilityHelp("Scales the text and stats in the popover and every Ring Stats window")
         update(slider)
         return slider
@@ -57,6 +60,7 @@ struct SteppedSlider: NSViewRepresentable {
         let index = Double(Self.sizes.firstIndex(of: selection) ?? 0)
         if slider.doubleValue != index { slider.doubleValue = index }
         slider.setAccessibilityValueDescription(selection.title)
+        slider.cell?.setAccessibilityValueDescription(selection.title)
     }
 
     @MainActor

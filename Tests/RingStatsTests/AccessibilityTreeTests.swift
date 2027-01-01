@@ -6,44 +6,198 @@ import Testing
 @testable import RingStatsCore
 @testable import RingStatsOura
 
+/// Reads the accessibility tree VoiceOver and Voice Control are given for the
+/// popover and every window, and checks it. Each tree is also written to
+/// `.build/state-gallery/accessibility`, in reading order, for review.
+///
+/// This proves what is exposed, not how VoiceOver behaves with it, so the
+/// manual checks in ACCESSIBILITY.md still matter.
 @Suite(.serialized) @MainActor
 struct AccessibilityTreeTests {
-    @Test func explore() async throws {
-        for enhanced in [false, true] {
-            if enhanced {
-                _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: NSNumber(value: true), with: "AXEnhancedUserInterface" as NSString)
-            }
-            let fixture = try await GalleryFixture(state: .partialFailure, theme: .ringStats)
-            let popover = MenuPopoverShell(geometry: PopoverGeometryModel()) {
-                MenuPopoverView(showConnection: {}).environmentObject(fixture.model)
-            }.defaultAppStorage(fixture.defaults)
-            dump("popover \(enhanced)", popover)
-            dump("stats \(enhanced)", AppearanceSettingsView(initialTab: .stats))
-            dump("look \(enhanced)", AppearanceSettingsView(initialTab: .look))
+    private static let controls: Set<String> = [
+        "AXButton", "AXCheckBox", "AXSlider", "AXPopUpButton", "AXMenuButton", "AXTextField", "AXLink",
+        "AXRadioButton", "AXSwitch", "AXTextArea",
+    ]
+
+    @Test(arguments: GalleryState.allCases)
+    func thePopoverReadsWell(state: GalleryState) async throws {
+        let nodes = try await popover(state)
+        #expect(!nodes.isEmpty, "no accessibility tree for \(state)")
+        check(nodes, name: "popover-\(state.rawValue)")
+        #expect(nodes.contains { $0.name == "Ring Stats menu" && $0.role == "AXButton" }, "\(state)")
+    }
+
+    /// Each stat is one stop with its value, in the order shown, before the
+    /// battery and the menu.
+    @Test func thePopoverReadsInOrder() async throws {
+        let names = try await popover(.connected).map(\.name)
+        let expected = [
+            "Readiness, 84, Good", "Sleep, 78, Good", "Activity, 91, Optimal", "Heart rate, 58 bpm, 7 minutes ago",
+            "Stress, 42 minutes, Normal", "Battery 76%, Not charging", "Ring Stats menu",
+        ]
+        #expect(names.filter(expected.contains) == expected, "\(names)")
+    }
+
+    @Test func aFailedStatIsAButtonThatRetries() async throws {
+        let model = try await GalleryFixture(state: .partialFailure, theme: .ringStats).model
+        #expect(model.snapshot.readings[.sleep]?.availability == .stale)
+        let status = try await popover(.partialFailure).first { $0.name.hasPrefix("Some stats stale") }
+        #expect(status?.role == "AXButton")
+    }
+
+    @Test func exampleValuesSaySo() async throws {
+        let nodes = try await popover(.example)
+        #expect(nodes.contains { $0.name == "Example values, not your data" })
+        let stats = nodes.filter { node in Metric.allCases.contains { node.name.hasPrefix($0.title + ",") } }
+        #expect(stats.count == Metric.defaultVisible.count)
+        #expect(stats.allSatisfy { $0.value == "Example" }, "\(stats)")
+    }
+
+    @Test(arguments: [TextSizePreference.standard, .largest])
+    func everyWindowReadsWell(textSize: TextSizePreference) async throws {
+        let setup = await model(connected: false)
+        let connected = await model(connected: true)
+        var windows: [(String, AnyView)] = AppearanceTab.allCases.map { tab in
+            ("appearance-\(tab.rawValue)", AnyView(AppearanceSettingsView(initialTab: tab)))
+        }
+        windows += ConnectionStep.allCases.map { step in
+            ("connection-\(step.rawValue)",
+             AnyView(ConnectionSettingsView(initialStep: step, onShowExample: {}).environmentObject(setup)))
+        }
+        windows += [
+            ("connection-management", AnyView(ConnectionSettingsView().environmentObject(connected))),
+            ("about", AnyView(AboutCreditsView())),
+            ("diagnostics", AnyView(DiagnosticsView().environmentObject(setup))),
+        ]
+        for (name, view) in windows {
+            let nodes = try tree(of: view.environment(\.textScale, textSize.scale))
+            check(nodes, name: "\(textSize.rawValue)-\(name)")
+            #expect(nodes.contains { $0.role == "AXHeading" }, "\(name) has no heading")
         }
     }
 
-    private func dump<V: View>(_ name: String, _ view: V) {
+    // MARK: Rules
+
+    private func check(_ nodes: [Node], name: String) {
+        try? write(nodes, name: name)
+        for node in nodes {
+            if Self.controls.contains(node.role) {
+                #expect(!node.name.isEmpty, "\(name): a nameless \(node.role) at \(node.frame)")
+            }
+            // Abbreviations and symbols that read badly aloud.
+            #expect(!node.name.contains("—") && !node.name.contains(" · "), "\(name): \(node.name)")
+            #expect(node.name.range(of: #"\b\d+[mhd]\b"#, options: .regularExpression) == nil, "\(name): \(node.name)")
+        }
+    }
+
+    // MARK: Reading the tree
+
+    struct Node: CustomStringConvertible {
+        let depth: Int
+        let role: String
+        let name: String
+        let value: String
+        let help: String
+        let actions: [String]
+        let frame: NSRect
+
+        var description: String {
+            var line = "\(role) \"\(name)\""
+            if !value.isEmpty { line += " value=\"\(value)\"" }
+            if !help.isEmpty { line += " hint=\"\(help)\"" }
+            if !actions.isEmpty { line += " actions=\(actions)" }
+            return line + " \(Int(frame.width))x\(Int(frame.height))"
+        }
+    }
+
+    private func popover(_ state: GalleryState) async throws -> [Node] {
+        let fixture = try await GalleryFixture(state: state, theme: .ringStats)
+        defer { fixture.release() }
+        return try tree(of: MenuPopoverShell(geometry: PopoverGeometryModel()) {
+            MenuPopoverView(showConnection: {}).environmentObject(fixture.model)
+        }
+        .defaultAppStorage(fixture.defaults)
+        .frame(width: PopoverLayout.defaultWidth))
+    }
+
+    private func model(connected: Bool) async -> AppViewModel {
+        let model = AppViewModel(
+            auth: AuthStub(configured: connected, connected: connected),
+            api: SnapshotStub(results: []),
+            descriptor: OuraProvider.descriptor,
+            checkConnectionOnInit: false
+        )
+        await model.updateConnectionState()
+        return model
+    }
+
+    private func tree<V: View>(of view: V) throws -> [Node] {
+        setAssistiveTechnology(true)
+        defer { setAssistiveTechnology(false) }
         let hosting = NSHostingView(rootView: view)
         hosting.frame = CGRect(origin: .zero, size: hosting.fittingSize)
         let window = NSWindow(contentRect: hosting.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = hosting
         window.orderFrontRegardless()
-        for _ in 0..<5 { _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
-        print("AXTREE ==== \(name)")
-        walk(hosting, 0)
-        window.close()
+        defer { window.close() }
+        for _ in 0..<5 { _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02)) }
+        var nodes: [Node] = []
+        collect(hosting, depth: 0, into: &nodes)
+        return nodes
     }
 
-    private func walk(_ element: Any, _ depth: Int) {
-        guard depth < 20, let node = element as? any NSAccessibilityProtocol else {
-            print("AXTREE", String(repeating: "  ", count: depth), "not AX:", type(of: element))
-            return
+    /// SwiftUI builds its tree only for assistive technology, which announces
+    /// itself by setting this attribute on the app. Called by name because
+    /// the method is deprecated for apps that implement accessibility.
+    private func setAssistiveTechnology(_ active: Bool) {
+        _ = NSApplication.shared.perform(
+            NSSelectorFromString("accessibilitySetValue:forAttribute:"),
+            with: NSNumber(value: active),
+            with: "AXEnhancedUserInterface" as NSString
+        )
+    }
+
+    /// SwiftUI's nodes implement the accessibility methods without declaring
+    /// the protocol, so they are read by name.
+    private func read(_ key: String, from element: NSObject) -> Any? {
+        element.responds(to: NSSelectorFromString(key)) ? element.value(forKey: key) : nil
+    }
+
+    private func collect(_ element: NSObject, depth: Int, into nodes: inout [Node]) {
+        guard depth < 24 else { return }
+        func text(_ key: String) -> String { (read(key, from: element) as? String) ?? "" }
+        let label = text("accessibilityLabel")
+        let rawValue = read("accessibilityValue", from: element).map { "\($0)" } ?? ""
+        let spokenValue = text("accessibilityValueDescription")
+        let role = text("accessibilityRole")
+        var name = label.isEmpty ? text("accessibilityTitle") : label
+        var value = spokenValue.isEmpty ? rawValue : spokenValue
+        // Plain text carries its words as the value.
+        if name.isEmpty, role == "AXStaticText" || role == "AXHeading" { (name, value) = (value, "") }
+        let actions = (read("accessibilityCustomActions", from: element) as? [NSAccessibilityCustomAction])?.map(\.name) ?? []
+        if depth > 0 {
+            nodes.append(Node(
+                depth: depth,
+                role: role,
+                name: name,
+                value: role == "AXTextArea" ? "" : value,
+                help: text("accessibilityHelp"),
+                actions: actions,
+                frame: (read("accessibilityFrame", from: element) as? NSValue)?.rectValue ?? .zero
+            ))
         }
-        print("AXTREE", String(repeating: "  ", count: depth), type(of: element),
-              node.accessibilityRole()?.rawValue ?? "-", node.accessibilitySubrole()?.rawValue ?? "-",
-              "label=\(node.accessibilityLabel() ?? "nil") title=\(node.accessibilityTitle() ?? "nil") value=\(String(describing: node.accessibilityValue())) help=\(node.accessibilityHelp() ?? "nil") el=\(node.isAccessibilityElement()) actions=\(node.accessibilityCustomActions()?.map(\.name) ?? [])")
-        for child in node.accessibilityChildren() ?? [] { walk(child, depth + 1) }
+        for child in (read("accessibilityChildren", from: element) as? [Any]) ?? [] {
+            if let child = child as? NSObject { collect(child, depth: depth + 1, into: &nodes) }
+        }
+    }
+
+    private func write(_ nodes: [Node], name: String) throws {
+        let directory = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(".build/state-gallery/accessibility", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let text = nodes.map { String(repeating: "  ", count: $0.depth - 1) + $0.description }.joined(separator: "\n")
+        try Data((text + "\n").utf8).write(to: directory.appendingPathComponent("\(name).txt"))
     }
 }

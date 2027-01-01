@@ -92,6 +92,7 @@ struct ConnectionSettingsView: View {
         }
         .padding(24)
         .scaledFont(.body)
+        .scaledControls()
         .frame(
             width: (Self.windowWidth * textScale).rounded(),
             height: pinsHeight ? (Self.windowHeight * textScale).rounded() : nil,
@@ -204,6 +205,7 @@ struct ConnectionSettingsView: View {
                 copyCallbackURL()
             } label: {
                 Label(callbackCopied ? "Copied" : "Copy", systemImage: callbackCopied ? "checkmark" : "doc.on.doc")
+                    .scaledFont(.body)
             }
             .keyboardActivatable { copyCallbackURL() }
             .accessibilityLabel(callbackCopied ? "Copied callback URL" : "Copy callback URL")
@@ -395,7 +397,9 @@ struct ConnectionSettingsView: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button(model.loading ? "Reauthorizing…" : "Reauthorize Permissions", action: reauthorize)
+            Button(action: reauthorize) {
+                Text(model.loading ? "Reauthorizing…" : "Reauthorize Permissions").scaledFont(.body)
+            }
                 .keyboardActivatable(action: reauthorize)
             .disabled(model.loading)
 
@@ -407,8 +411,10 @@ struct ConnectionSettingsView: View {
                     .scaledFont(.caption)
                     .foregroundStyle(Palette.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Disconnect & Delete Local Data", role: .destructive) {
+                Button(role: .destructive) {
                     showingDisconnectConfirmation = true
+                } label: {
+                    Text("Disconnect & Delete Local Data").scaledFont(.body)
                 }
                 .keyboardActivatable { showingDisconnectConfirmation = true }
                 .disabled(model.loading)

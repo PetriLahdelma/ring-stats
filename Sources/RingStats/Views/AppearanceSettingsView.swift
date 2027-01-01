@@ -87,12 +87,15 @@ struct AppearanceSettingsView: View {
 
     /// - Parameter initialTab: The tab to open on. The state gallery renders
     ///   each one; the app reopens on the last tab used.
+    /// - Parameter initialSelection: A selected stats row, for the gallery.
     init(
         initialTab: AppearanceTab? = nil,
+        initialSelection: Metric? = nil,
         capabilities: ProviderCapabilities = ProviderRegistry.selected.descriptor.capabilities
     ) {
         self.capabilities = capabilities
         let stored = UserDefaults.standard.string(forKey: MetricConfiguration.storageKey)
+        _selectedMetric = State(initialValue: initialSelection)
         _configuration = State(initialValue: MetricConfiguration.decode(stored))
         _tab = State(initialValue: initialTab ?? AppearanceTab.resolve(UserDefaults.standard.string(forKey: AppearanceTab.storageKey)))
     }
@@ -179,11 +182,11 @@ struct AppearanceSettingsView: View {
             themeOption(.ringStats)
             Divider()
                 .overlay(Palette.separator)
-                .padding(.leading, 46)
+                .padding(.leading, 26 + (20 * textScale).rounded())
             themeOption(.landscape)
             Divider()
                 .overlay(Palette.separator)
-                .padding(.leading, 46)
+                .padding(.leading, 26 + (20 * textScale).rounded())
             themeOption(.holographic)
         }
         .background(Palette.card)
@@ -222,7 +225,7 @@ struct AppearanceSettingsView: View {
             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                 .scaledFont(size: 16, weight: .medium)
                 .foregroundStyle(selected ? Palette.signalBlue : Palette.secondaryInk)
-                .frame(width: 20, height: 20)
+                .frame(width: (20 * textScale).rounded(), height: (20 * textScale).rounded())
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(theme.title)
@@ -278,6 +281,7 @@ struct AppearanceSettingsView: View {
         }
         .padding(24)
         .scaledFont(.body)
+        .scaledControls()
         .frame(width: (Self.windowWidth * textScale).rounded(), alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
         .background(Palette.canvasWarm)
@@ -312,19 +316,16 @@ extension AppearanceSettingsView {
                     hint: "Notifies you when the ring battery drops below \(lowBatteryThreshold)%"
                 ) {
                     if lowBatteryAlerts {
-                        Picker("Below", selection: $lowBatteryThreshold) {
-                            ForEach(LowBatteryAlert.thresholds, id: \.self) { level in
-                                Text("Below \(level)%").tag(level)
-                            }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
+                        ScaledPicker(
+                            "Low battery level",
+                            selection: $lowBatteryThreshold,
+                            options: LowBatteryAlert.thresholds
+                        ) { "Below \($0)%" }
                         .keyboardStepper(cornerRadius: 6) { offset in
                             let all = LowBatteryAlert.thresholds
                             let index = (all.firstIndex(of: lowBatteryThreshold) ?? 2) + offset
                             if all.indices.contains(index) { lowBatteryThreshold = all[index] }
                         }
-                        .accessibilityLabel("Low battery level")
                     }
                 }
             }
@@ -363,17 +364,12 @@ extension AppearanceSettingsView {
     }
 
     private func hourPicker(_ label: String, selection: Binding<Int>) -> some View {
-        Picker(label, selection: selection) {
-            ForEach(0..<24, id: \.self) { hour in
-                Text(String(format: "%02d:00", hour)).tag(hour)
-            }
+        ScaledPicker("Quiet hours \(label.lowercased())", selection: selection, options: Array(0..<24)) {
+            String(format: "%02d:00", $0)
         }
-        .labelsHidden()
-        .fixedSize()
         .keyboardStepper(cornerRadius: 6) { offset in
             selection.wrappedValue = (selection.wrappedValue + offset + 24) % 24
         }
-        .accessibilityLabel("Quiet hours \(label.lowercased())")
     }
 
     private func notificationRow<Accessory: View>(
@@ -461,7 +457,7 @@ extension AppearanceSettingsView {
                         .foregroundStyle(Palette.secondaryInk)
                 }
                 Spacer()
-                Button("Reset", action: reset)
+                Button(action: reset) { Text("Reset").scaledFont(.body) }
                     .keyboardActivatable(action: reset)
                     .accessibilityHint("Shows the default stats in their default order")
             }
@@ -527,13 +523,7 @@ extension AppearanceSettingsView {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                Picker("In the menu bar", selection: menuBarValue) {
-                    ForEach(menuBarChoices) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .labelsHidden()
-                .fixedSize()
+                ScaledPicker("In the menu bar", selection: menuBarValue, options: menuBarChoices, title: \.title)
                 .keyboardStepper(cornerRadius: 6) { offset in
                     let all = menuBarChoices
                     let index = (all.firstIndex(of: menuBarValue.wrappedValue) ?? 0) + offset

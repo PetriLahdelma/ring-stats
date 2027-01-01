@@ -33,10 +33,10 @@ struct DiagnosticsView: View {
                 }
             }
             HStack {
-                Button("Refresh Report", action: regenerate)
+                Button(action: regenerate) { Text("Refresh Report").scaledFont(.body) }
                     .keyboardActivatable(action: regenerate)
                 Spacer()
-                Button(copied ? "Copied" : "Copy", action: copy)
+                Button(action: copy) { Text(copied ? "Copied" : "Copy").scaledFont(.body) }
                     .keyboardActivatable(action: copy)
                 Button("Save…", action: save)
                     .keyboardActivatable(action: save)
