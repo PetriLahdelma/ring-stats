@@ -755,6 +755,28 @@ struct SnapshotFreshnessTests {
         #expect(model.state == .connected)
     }
 
+    /// The first fetch after signing in can be rate limited as well.
+    @Test @MainActor func aRateLimitAfterSigningInDefersTheNextOpen() async {
+        let clock = LockedClock(Date(timeIntervalSince1970: 10_000))
+        let auth = AuthStub(configured: true, connected: false)
+        let api = SnapshotStub(results: [.failure(.rateLimited(retryAfter: 600)), .failure(.timedOut)])
+        let model = AppViewModel(
+            auth: auth,
+            api: api,
+            descriptor: OuraProvider.descriptor,
+            now: { clock.value },
+            authorizationHandler: { _ in await auth.markConnected() },
+            checkConnectionOnInit: false
+        )
+        await model.reauthorize(metrics: [.readiness])
+        clock.value += 599
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(await api.callCount == 1)
+        clock.value += 1
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(await api.callCount == 2)
+    }
+
     /// Credentials that become readable again reconnect the app on the next
     /// popover open or background pass, without quitting it.
     @Test @MainActor func unreadableCredentialsRecoverOnTheNextRefresh() async {

@@ -205,8 +205,13 @@ package actor OuraAPI: SnapshotFetching {
     }
 
     private static func preferredError(from errors: [RingStatsError]) -> RingStatsError? {
-        errors.first(where: { if case .rateLimited = $0 { true } else { false } })
-            ?? errors.first(where: { $0 == .insufficientScope })
+        // Requests can name different waits; the whole refresh waits for the
+        // longest.
+        let rateLimits = errors.compactMap { error -> TimeInterval?? in
+            if case .rateLimited(let retryAfter) = error { .some(retryAfter) } else { nil }
+        }
+        if !rateLimits.isEmpty { return .rateLimited(retryAfter: rateLimits.compactMap { $0 }.max()) }
+        return errors.first(where: { $0 == .insufficientScope })
             ?? errors.first(where: { $0 == .timedOut })
             ?? errors.first
     }

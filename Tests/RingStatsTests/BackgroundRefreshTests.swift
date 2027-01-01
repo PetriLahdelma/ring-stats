@@ -421,4 +421,31 @@ struct BackgroundRefreshTests {
         await model.refreshNow(metrics: [.readiness])
         #expect(watcher.announcements == 1)
     }
+
+    /// Scores that arrived in quiet hours with the notification off are old
+    /// news by the time it is turned on.
+    @Test func turningScoresOnAfterQuietHoursAnnouncesNothingOld() async throws {
+        let calendar = Calendar.current
+        let dawn = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 19, hour: 6)))
+        let empty = HealthSnapshot(readings: [.readiness: .placeholder(for: nil)], battery: nil, fetchedAt: dawn)
+        let arrived = HealthSnapshot(
+            readings: [.readiness: MetricReading(
+                value: "84", detail: "Good", score: 84, sourceDay: QueryDates.dayString(for: dawn)
+            )],
+            battery: nil, fetchedAt: dawn
+        )
+        let (model, _) = model(results: [.success(empty), .success(arrived), .success(arrived)])
+        let clock = LockedClock(dawn)
+        let timesEnabled = LockedInt()
+        let watcher = ScoresArrivedWatcher(
+            model: model, notifier: NotifierSpy(), isEnabled: { timesEnabled.value > 0 },
+            quietHours: { QuietHours(start: 22, end: 7) }, now: { clock.value }
+        )
+        await model.refreshNow(metrics: [.readiness])
+        await model.refreshNow(metrics: [.readiness])
+        _ = timesEnabled.increment()
+        clock.value = dawn.addingTimeInterval(2 * 3_600)
+        await model.refreshNow(metrics: [.readiness])
+        #expect(watcher.announcements == 0)
+    }
 }

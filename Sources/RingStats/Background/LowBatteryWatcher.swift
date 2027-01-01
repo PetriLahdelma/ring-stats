@@ -218,11 +218,13 @@ final class ScoresArrivedWatcher {
 
     private func evaluate(_ snapshot: HealthSnapshot) {
         // The tracker runs even while disabled, so turning the switch on at
-        // noon does not announce scores that were already there.
+        // noon does not announce scores that were already there. Quiet hours
+        // hold an arrival only while there is a notification to hold.
         let now = now()
+        let enabled = isEnabled()
         let quiet = quietHours()?.contains(now) ?? false
-        let arrived = arrival.evaluate(snapshot, now: now, mayAnnounce: !quiet)
-        guard arrived, isEnabled() else { return }
+        let arrived = arrival.evaluate(snapshot, now: now, mayAnnounce: !(enabled && quiet))
+        guard arrived, enabled else { return }
         announcements += 1
         DiagnosticsLog.shared.record(.scoresArrivedNotified)
         let notifier = notifier

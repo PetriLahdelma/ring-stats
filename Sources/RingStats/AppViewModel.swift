@@ -237,10 +237,7 @@ final class AppViewModel: ObservableObject {
             guard operationIsCurrent(generation) else { return }
             errorMessage = describe(error)
             lastRefreshOutcome = .failed(at: now())
-            if case .rateLimited(let retryAfter) = error as? RingStatsError {
-                let delay = max(HealthSnapshot.failureRetryInterval, min(retryAfter ?? 0, Self.maximumRetryDelay))
-                rateLimitedUntil = now().addingTimeInterval(delay)
-            }
+            deferRefreshes(after: error)
             DiagnosticsLog.shared.record(.refreshFailed(Self.classified(error)))
             let configured = await auth.isConfigured
             guard operationIsCurrent(generation) else { return }
@@ -359,6 +356,7 @@ final class AppViewModel: ObservableObject {
                 // Authorization succeeded but the first fetch did not; the
                 // status must not keep claiming an earlier success.
                 lastRefreshOutcome = .failed(at: now())
+                deferRefreshes(after: error)
             }
             state = connected
                 ? .failed(message: describe(error), connected: true, configured: configured)
@@ -383,6 +381,13 @@ final class AppViewModel: ObservableObject {
             lastRefreshOutcome = .succeeded(at: merged.fetchedAt)
             DiagnosticsLog.shared.record(.refreshSucceeded(metrics: merged.coveredMetrics))
         }
+    }
+
+    /// Keeps opening the popover from fetching until a rate limit has passed.
+    private func deferRefreshes(after error: any Error) {
+        guard case .rateLimited(let retryAfter) = error as? RingStatsError else { return }
+        let delay = max(HealthSnapshot.failureRetryInterval, min(retryAfter ?? 0, Self.maximumRetryDelay))
+        rateLimitedUntil = now().addingTimeInterval(delay)
     }
 
     /// The longest Retry-After the app honors.
