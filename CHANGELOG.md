@@ -5,6 +5,13 @@ versioned GitHub releases and annotated tags for new releases.
 
 ## Unreleased
 
+### Changed
+
+- The Holographic background does much less processor work while it follows
+  the pointer. It looks the same.
+- The loading spinner stops when you close the popover during a refresh. It
+  used to keep drawing, unseen, until the refresh ended.
+
 ## 1.5.0 (2026-12-30)
 
 ### Added
