@@ -12,6 +12,8 @@ versioned GitHub releases and annotated tags for new releases.
   has lapsed. Before, the refresh only failed.
 - After Oura rate limits a whole refresh, opening the popover waits as long as
   Oura asks, up to an hour. Refresh Now still asks at once.
+- The Holographic background does much less processor work while it follows
+  the pointer. It looks the same.
 
 ### Fixed
 
@@ -38,6 +40,8 @@ versioned GitHub releases and annotated tags for new releases.
   window waiting.
 - The Client ID and Client Secret fields are cleared once you are connected.
 - Saving a diagnostics report says so when it fails.
+- The loading spinner stops when you close the popover during a refresh. It
+  used to keep drawing, unseen, until the refresh ended.
 
 ## 1.5.0 (2026-12-30)
 
