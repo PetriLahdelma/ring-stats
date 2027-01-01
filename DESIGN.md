@@ -148,7 +148,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - Score centered in 28pt rounded system type with tabular numerals.
 - Metric and qualitative label below the ring.
 - Missing state uses no arc, an em dash, and an explicit caption.
-- A stale value dims to 62% and its detail reads "Stale · 2h" in Alert Text, with the age of the retained value. "Not updated · 23h" needs 96pt at the 11pt detail size and the tile is 92pt wide, so one short word, "Stale", is used on the tile, the battery row, and the status line alike; VoiceOver still hears the full sentence.
+- A stale value dims to 70% (62% took the Signal Blue arc under 3:1), not at all under Increase Contrast, and its detail reads "Stale · 2h" in Alert Text, with the age of the retained value. "Not updated · 23h" needs 96pt at the 11pt detail size and the tile is 92pt wide, so one short word, "Stale", is used on the tile, the battery row, and the status line alike; VoiceOver still hears the full sentence.
 
 ### Extended Metrics
 - Heart Rate shows the latest Oura sample as BPM and never presents it as a 0–100 score.
@@ -172,7 +172,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
   the positional interpolation.
 
 ### Refresh Status
-- Top right, 10pt, always visible: "Updated 2m ago" in secondary content, or "Update failed · 1h ago · Retry" and "Some stats stale · 1h ago · Retry" in the alert color, with "Retry" semibold and underlined and a pointing-hand cursor. The whole line is a plain button that runs a refresh, reachable with Tab; "Refreshing…" shows a spinner and is not clickable. The age never hides, because it is the freshness promise, and the line is the only error surface in the popover; the full error text lives in Connection.
+- Top right, 10pt, always visible: "Updated 2m ago" in secondary content, or "Update failed · 1h ago · Retry" and "Some stats stale · 1h ago · Retry" in the alert color, with "Retry" semibold and underlined and a pointing-hand cursor. The whole line is a plain button that runs a refresh, reachable with Tab; "Refreshing…" shows a spinner and ignores clicks, but keeps the keyboard focus. The age never hides, because it is the freshness promise, and the line is the only error surface in the popover; the full error text lives in Connection.
 
 ### Menu Bar Value
 - Off by default. Appearance, "In the menu bar", offers Nothing, Readiness, Sleep, Activity, Heart rate (shown as "58 bpm"), or "Battery, only when low". Stress ("42m") and Resilience ("Solid") are not offered because they do not read on their own beside an icon. The value is drawn as text beside the template icon in the menu bar's 12pt medium monospaced-digit font. A stale stat still shows, as in the popover; a stale battery level does not, because "low" must be current to be worth a glance. VoiceOver reads "Ring Stats, Readiness 84".
@@ -206,7 +206,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - Opens as its own fixed-size native window and contains theme plus stat configuration.
 - Uses three stacked full-width selection rows with persistent descriptions; the choices never compete for horizontal space.
 - The theme rows are one keyboard stop, like a macOS radio group: Tab reaches the group whatever the system Keyboard navigation setting, the arrow keys change the theme, and keyboard focus draws a 2pt Signal Blue ring 3pt outside the card with a 12pt corner. Each row is still its own VoiceOver button with a Selected state.
-- A stepped Text size slider sits below the theme choices, running from a small "Aa" to a large "Aa" as in macOS. Its three steps are Standard, Large, and Extra Large, and VoiceOver reads the step name. The two "Aa" labels show fixed sizes and do not scale.
+- A stepped Text size slider sits below the theme choices, running from a small "Aa" to a large "Aa" as in macOS. Its four steps are Standard, Large, Extra Large, and Largest (200%), and VoiceOver reads the step name. The two "Aa" labels show fixed sizes and do not scale.
 - Open at login sits last on the Look tab and again on setup's Connected step, off until the user turns it on. It shows what macOS reports. When macOS has it turned off or refuses the change, the caption says where to allow it in Alert Text; two caption lines are always reserved, so the window keeps its height.
 - Keeps both theme descriptions rendered at all times and uses a fixed 500×690pt content size (scaled by Text size), so switching themes or stats cannot resize the window.
 - Provides visibility toggles, native row reordering with a passive grip, boundary-aware nonvisual Move Up/Down accessibility actions, and a reset action for every metric. From the keyboard, the arrows select a row, Space shows or hides it, and Option-Up and Option-Down move it.
@@ -216,7 +216,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 
 ### Connection
 - Opens independently from the disconnected Connect action and from both menu surfaces in every configured state, at a fixed 460×440pt.
-- Appearance is three tabs, Look, Notifications, and Stats, so the window fits a 13-inch display at every text size; stacked, it outgrew one. Each tab is as tall as its own content and the window resizes to the tab, keeping its top edge in place; it reopens on the last tab used. The tab bar is drawn by the app, one keyboard stop that the arrow keys move, in the window's card and ink.
+- Appearance is three tabs, Look, Notifications, and Stats, so the window fits a 13-inch display at every text size; stacked, it outgrew one. Each tab is as tall as its own content and the window resizes to the tab, keeping its top edge in place; it reopens on the last tab used. The tab bar is drawn by the app, one keyboard stop that the arrow keys move, with the open tab filled in Signal Blue.
 - Appearance groups the notification switches under one heading, each with a one-line caption and, when on, its own control beside the switch: the low-battery level, the quiet hours. Every notification carries at most one number about the battery and never a score.
 - The popover resizes by dragging its edge and settles on a width that shows whole tiles: four at the narrowest, seven at the widest. Tile ages tick while the popover is open. A stat that failed with nothing to show reads "Retry", and the tile itself is the control.
 - First-run setup is two steps with a step indicator: create the Oura application (with why it is needed, the redirect URI to paste with a Copy button that confirms visibly and to VoiceOver, and the membership requirement), and enter credentials (with a link back to the portal and “Stored only in this Mac’s Keychain”). While the browser flow runs, the window says so and offers Cancel; after 20 seconds it adds the one likely cause of a browser-side error, a redirect URI that does not match.

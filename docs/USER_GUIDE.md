@@ -97,7 +97,8 @@ and Right Arrow keys change the tab.
   the system appearance. Landscape is always dark, with a full-width
   landscape behind white gauges. Holographic is always light, with a pastel
   gradient behind black gauges. All three show the same information.
-- **Text size.** Standard, Large, or Extra Large. It scales the type and the
+- **Text size.** Standard, Large, Extra Large, or Largest, which is twice
+  the standard size. It scales the type and the
   tiles everywhere in the app, independent of any macOS setting.
 - **Open at login.** Off by default. Notifications and background updates
   work only while Ring Stats is open, so turn this on to keep them after a
@@ -180,7 +181,8 @@ credentials, tokens, or account identifiers.
 </p>
 
 **Refresh Report** regenerates it, **Copy** puts it on the clipboard, and
-**Save…** writes it to a file of your choosing.
+**Save…** writes it to a file of your choosing. Tab reaches the report, and
+the arrow and page keys scroll it.
 
 ## Refreshing and freshness
 
