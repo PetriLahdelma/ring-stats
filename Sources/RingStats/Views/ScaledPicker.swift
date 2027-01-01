@@ -26,9 +26,9 @@ struct ScaledPicker<Option: Hashable>: View {
     var body: some View {
         if textScale == 1 {
             picker
+                // Hidden from view only; VoiceOver still reads the label.
                 .labelsHidden()
                 .fixedSize()
-                .accessibilityLabel(label)
         } else {
             Menu {
                 picker

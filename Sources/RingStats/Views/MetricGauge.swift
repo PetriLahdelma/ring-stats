@@ -342,6 +342,7 @@ struct BatteryRow: View {
         .scaledFont(size: 12, weight: .medium)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityDescription)
+        .accessibilityAddTraits(.isStaticText)
     }
 }
 

@@ -204,6 +204,11 @@ struct RefreshStatusView: View {
                     .expandedHitArea()
                 }
                 .buttonStyle(.plain)
+                // Before keyboardActivatable, whose focus wrapper would
+                // otherwise take the label too and be read as a second stop.
+                .accessibilityLabel(status.accessibility)
+                .accessibilityHint(status.isRetryable ? "Refreshes the stats now" : "")
+                .accessibilitySortPriority(1)
                 .linkCursor(status.isRetryable && isVisible)
                 .keyboardActivatable(
                     theme: theme,
@@ -214,10 +219,7 @@ struct RefreshStatusView: View {
                 .disabled(!isVisible)
                 .opacity(isVisible ? 1 : 0)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: isVisible)
-                .accessibilityLabel(status.accessibility)
-                .accessibilityHint(status.isRetryable ? "Refreshes the stats now" : "")
                 .accessibilityHidden(!isVisible)
-                .accessibilitySortPriority(1)
             }
         }
     }

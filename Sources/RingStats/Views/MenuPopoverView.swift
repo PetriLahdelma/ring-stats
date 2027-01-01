@@ -388,8 +388,7 @@ struct MenuPopoverView: View {
                                 theme: theme
                             )
                             .accessibilityValue(model.isShowingExample ? "Example" : "")
-                            .accessibilityAddTraits(offersRetry ? .isButton : [])
-                            .accessibilityAction { if offersRetry { requestRefresh() } }
+                            .modifier(RetryTrait(offersRetry: offersRetry, retry: requestRefresh))
                             .contentShape(Rectangle())
                             // "Retry" in the tile is the action: a tap refreshes.
                             .simultaneousGesture(TapGesture().onEnded { if offersRetry { requestRefresh() } })
@@ -446,8 +445,13 @@ struct MenuPopoverView: View {
                                     : "Drag, or press Option with the Left or Right Arrow key, to reorder. The same order appears in Appearance."
                             )
                             .accessibilityActions {
-                                Button("Move Left") { moveMetric(metric, .left) }
-                                Button("Move Right") { moveMetric(metric, .right) }
+                                // Only the moves that are possible here.
+                                if metric != displayedMetrics.first {
+                                    Button("Move Left") { moveMetric(metric, .left) }
+                                }
+                                if metric != displayedMetrics.last {
+                                    Button("Move Right") { moveMetric(metric, .right) }
+                                }
                             }
                         }
                     }
@@ -595,4 +599,21 @@ struct MenuPopoverView: View {
         }
     }
 
+}
+
+/// Makes a failed stat a button for assistive technology. Other stats are
+/// text: one that says "button" and does nothing when pressed misleads.
+private struct RetryTrait: ViewModifier {
+    let offersRetry: Bool
+    let retry: () -> Void
+
+    func body(content: Content) -> some View {
+        if offersRetry {
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, retry)
+        } else {
+            content.accessibilityAddTraits(.isStaticText)
+        }
+    }
 }

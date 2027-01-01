@@ -443,5 +443,6 @@ private struct StepIndicator: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(current) of \(total)")
+        .accessibilityAddTraits(.isStaticText)
     }
 }
