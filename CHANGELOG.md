@@ -21,6 +21,10 @@ versioned GitHub releases and annotated tags for new releases.
   ID and Client Secret fields keep their labels once filled.
 - VoiceOver and Siri say "15 minutes ago" and "42 minutes" instead of "15m"
   and "42m", and VoiceOver reads the age of a heart rate.
+- The Holographic background does much less processor work while it follows
+  the pointer. It looks the same.
+- The loading spinner stops when you close the popover during a refresh. It
+  used to keep drawing, unseen, until the refresh ended.
 
 ### Fixed
 
