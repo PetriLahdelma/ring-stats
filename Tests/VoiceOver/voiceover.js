@@ -58,8 +58,9 @@ async function main() {
   screenshot("1-setup-window");
   await heard("  start");
   await voiceOver.interact();
-  await heard("  interact");
+  const link = await heard("  interact");
   const setup = await walk(15, /See an Example/i);
+  expect(!/empty/i.test([link, ...setup.all].join("\n")), "no control is called empty");
   expect(setup.found, "VoiceOver reaches See an Example in the setup window");
   if (setup.found) {
     await voiceOver.act();
@@ -67,25 +68,32 @@ async function main() {
     note("# Popover with the example");
     screenshot("2-example");
     await heard("  after VO-Space");
-    const popover = await walk(15);
-    expect(/Readiness, \d+/.test(popover.all.join("\n")), "VoiceOver reads a score as words");
+    const strip = await walk(4, /Stats.*scroll area/i);
+    expect(strip.found, "the stats' scroll area has a name");
+    await voiceOver.interact();
+    const first = await heard("  interact");
+    const stats = await walk(4);
+    expect(/Readiness, \d+/.test([first, ...stats.all].join("\n")), "VoiceOver reads a score in words");
+    await voiceOver.stopInteracting();
+    await heard("  stop interacting");
   }
 
   // VoiceOver's own keys include Control, which used to open the menu here.
   note("# Menu-bar icon");
   await voiceOver.press("Escape");
   await pause(500);
-  await voiceOver.perform(voiceOver.keyboardCommands.moveToFirstStatusMenuInMenuBar);
+  await voiceOver.perform(voiceOver.commanderCommands.GO_TO_STATUS_MENUS);
+  screenshot("3-status-menus");
   let onIcon = /Ring Stats/i.test(await heard("  status menus"));
-  if (!onIcon) onIcon = (await walk(12, /Ring Stats/i)).found;
+  if (!onIcon) onIcon = (await walk(5, /Ring Stats/i)).found;
   expect(onIcon, "VoiceOver finds the menu-bar icon");
   if (onIcon) {
     await voiceOver.act();
     await pause(1_500);
-    screenshot("3-icon-pressed");
+    screenshot("4-icon-pressed");
     await heard("  after VO-Space");
-    const opened = await walk(8);
-    expect(/Readiness/.test(opened.all.join("\n")), "VO-Space on the icon opens the popover, not the menu");
+    const opened = await walk(4);
+    expect(/Stats.*scroll area|Example values/i.test(opened.all.join("\n")), "VO-Space on the icon opens the popover, not the menu");
   }
 }
 
