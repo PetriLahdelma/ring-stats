@@ -86,8 +86,35 @@ function expect(condition, message) {
   if (!condition) failures.push(message);
 }
 
+/// The same popover without VoiceOver, to tell the app's behavior from the
+/// screen reader's. The coordinates are the runner's 1024-point screen.
+async function keyboardWithoutVoiceOver() {
+  note("# Keyboard, without VoiceOver");
+  const escape = async (name) => {
+    await pause(1_500);
+    note(`  ${name}: ${focusState()}`);
+    screenshot(`0-${name.replaceAll(/\W+/g, "-")}`);
+    appleScript('tell application "System Events" to key code 53');
+    await pause(1_000);
+    const state = focusState();
+    note(`  after Escape: ${state}`);
+    expect(state.startsWith("windows: none"), `Escape closes the popover (${name})`);
+    if (!state.startsWith("windows: none")) click(200, 560);
+    await pause(1_000);
+  };
+  execFileSync("/usr/bin/open", [app]);
+  await pause(4_000);
+  click(369, 516);
+  await escape("opened by See an Example");
+  click(784, 15);
+  await escape("opened by the icon");
+  spawnSync("/usr/bin/pkill", ["-x", "RingStats"]);
+  await pause(1_500);
+}
+
 async function main() {
   fs.mkdirSync(output, { recursive: true });
+  await keyboardWithoutVoiceOver();
   await voiceOver.start({ capture: true });
   // Opening it brings it to the front. Guidepup's own activate command sends
   // the app an Apple event, which macOS asks a person to allow.
@@ -123,19 +150,16 @@ async function main() {
   // VoiceOver's own keys include Control, which used to open the menu here.
   note("# Menu-bar icon");
   note(`  ${focusState()}`);
-  await voiceOver.press("Escape");
-  await pause(1_000);
-  note(`  after Guidepup's Escape: ${focusState()}`);
-  appleScript('tell application "System Events" to key code 53');
-  await pause(1_000);
-  note(`  after a plain Escape: ${focusState()}`);
   click(200, 500);
   await pause(1_000);
   note(`  after a click outside: ${focusState()}`);
   // On a runner, VoiceOver's own commands for the status menus stop at an
   // empty "Status Menus" place, so bring its cursor to the icon by pointer.
+  await voiceOver.perform(voiceOver.commanderCommands.TOGGLE_VOICEOVER_CURSOR_FOLLOWS_MOUSE_ON_OR_OFF);
+  await heard("  follow the pointer");
   note(`  pointer: ${pointAtIcon()}`);
-  await voiceOver.perform(voiceOver.commanderCommands.MOVE_VOICEOVER_CURSOR_TO_MOUSE_POINTER);
+  await pause(1_500);
+  await voiceOver.perform(voiceOver.commanderCommands.DESCRIBE_ITEM_IN_MOUSE_POINTER);
   screenshot("3-on-icon");
   const onIcon = /Ring Stats/i.test(await heard("  arrived"));
   expect(onIcon, "VoiceOver finds the menu-bar icon");
