@@ -716,6 +716,125 @@ struct AppViewModelTests {
 
 /// Retry and retention rules on the snapshot itself.
 struct SnapshotFreshnessTests {
+    /// A rate limit usually covers every request, so the refresh fails as a
+    /// whole. Opening the popover must wait then too; Refresh Now must not.
+    @Test @MainActor func aRateLimitedRefreshDefersTheNextOpen() async {
+        let clock = LockedClock(Date(timeIntervalSince1970: 10_000))
+        let good = HealthSnapshot(
+            readings: [.readiness: MetricReading(value: "70", detail: "Good", score: 70)],
+            battery: nil,
+            fetchedAt: clock.value
+        )
+        let api = SnapshotStub(results: [
+            .success(good), .failure(.rateLimited(retryAfter: 600)), .failure(.rateLimited(retryAfter: nil)), .success(good),
+        ])
+        let model = AppViewModel(
+            auth: AuthStub(configured: true, connected: true),
+            api: api,
+            descriptor: OuraProvider.descriptor,
+            now: { clock.value },
+            checkConnectionOnInit: false
+        )
+        await model.refreshNow(metrics: [.readiness])
+        clock.value += 400
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(await api.callCount == 2)
+
+        clock.value += 599
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(await api.callCount == 2, "inside Retry-After")
+        #expect(model.lastRefreshOutcome == .failed(at: Date(timeIntervalSince1970: 10_400)))
+        #expect(model.errorMessage != nil)
+
+        await model.refreshNow(metrics: [.readiness])
+        #expect(await api.callCount == 3, "an explicit refresh still asks")
+
+        clock.value += 60
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(await api.callCount == 4, "a minute when Oura names no wait")
+        #expect(model.state == .connected)
+    }
+
+    /// The first fetch after signing in can be rate limited as well.
+    @Test @MainActor func aRateLimitAfterSigningInDefersTheNextOpen() async {
+        let clock = LockedClock(Date(timeIntervalSince1970: 10_000))
+        let auth = AuthStub(configured: true, connected: false)
+        let api = SnapshotStub(results: [.failure(.rateLimited(retryAfter: 600)), .failure(.timedOut)])
+        let model = AppViewModel(
+            auth: auth,
+            api: api,
+            descriptor: OuraProvider.descriptor,
+            now: { clock.value },
+            authorizationHandler: { _ in await auth.markConnected() },
+            checkConnectionOnInit: false
+        )
+        await model.reauthorize(metrics: [.readiness])
+        clock.value += 599
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(await api.callCount == 1)
+        clock.value += 1
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(await api.callCount == 2)
+    }
+
+    /// Credentials that become readable again reconnect the app on the next
+    /// popover open or background pass, without quitting it.
+    @Test @MainActor func unreadableCredentialsRecoverOnTheNextRefresh() async {
+        let now = Date(timeIntervalSince1970: 10_000)
+        let auth = AuthStub(configured: true, connected: true, startupError: .credentialStore("Locked."))
+        let api = SnapshotStub(results: [.success(HealthSnapshot(
+            readings: [.readiness: MetricReading(value: "70", detail: "Good", score: 70)],
+            battery: nil,
+            fetchedAt: now
+        ))])
+        let model = AppViewModel(
+            auth: auth, api: api, descriptor: OuraProvider.descriptor, now: { now }, checkConnectionOnInit: false
+        )
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(model.state == .failed(message: "Locked.", connected: false, configured: true))
+        #expect(model.errorMessage == "Locked.")
+        #expect(await api.callCount == 0)
+
+        await auth.setStartupError(nil)
+        await model.updateConnectionState()
+        #expect(model.state == .connected)
+        #expect(model.errorMessage == nil)
+        await model.refreshOnOpen(metrics: [.readiness])
+        #expect(model.snapshot.hasData)
+    }
+
+    @Test @MainActor func credentialsFoundByARefreshDropTheExample() async {
+        let auth = AuthStub(configured: true, connected: true, startupError: .credentialStore("Locked."))
+        let model = AppViewModel(
+            auth: auth,
+            api: SnapshotStub(results: [.failure(.timedOut)]),
+            descriptor: OuraProvider.descriptor,
+            checkConnectionOnInit: false
+        )
+        await model.updateConnectionState()
+        model.showExample()
+        #expect(model.isShowingExample)
+        await auth.setStartupError(nil)
+        await model.refreshOnOpen(metrics: [.readiness])
+        await model.disconnect()
+        #expect(!model.isShowingExample)
+    }
+
+    /// A sign-in that ends by cancellation on its own, not through Cancel,
+    /// must not leave the window waiting for a browser.
+    @Test @MainActor func aCancelledAuthorizationLeavesTheAuthorizingState() async {
+        let model = AppViewModel(
+            auth: AuthStub(configured: true, connected: false),
+            api: SnapshotStub(results: []),
+            descriptor: OuraProvider.descriptor,
+            authorizationHandler: { _ in throw CancellationError() },
+            checkConnectionOnInit: false
+        )
+        await model.reauthorize(metrics: [.readiness])
+        #expect(model.state == .configured)
+        #expect(model.errorMessage == nil)
+    }
+
     private func partial(failure: RingStatsError, at date: Date) -> HealthSnapshot {
         HealthSnapshot(
             readings: [

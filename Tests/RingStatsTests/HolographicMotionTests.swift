@@ -134,65 +134,46 @@ struct HolographicMotionTests {
     }
 
     /// The pinched foil is an AppKit view behind the content. While it is
-    /// shown, a click must still reach the control above it. The pointer
-    /// position is supplied, because SwiftUI's hover ignores made-up events.
+    /// shown, a click must still reach the control above it. The foil is
+    /// mounted directly, so the result does not depend on Reduce Motion.
     @Test func clicksReachTheContentWhileTheFoilIsShown() async throws {
-        let marble = try #require(NSImage(contentsOf: Self.marbleURL))
-        let previous = HolographicBackground.imageOverride
-        HolographicBackground.imageOverride = marble
-        defer { HolographicBackground.imageOverride = previous }
-        let suite = "foil-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set(AppTheme.holographic.rawValue, forKey: AppTheme.storageKey)
+        let source = try #require(NSImage(contentsOf: Self.marbleURL))
+        let distorter = HolographicDistorter()
+        let frame = CGRect(x: 0, y: 0, width: 600, height: 200)
+        distorter.update(source: source, pointer: CGPoint(x: 400, y: 90), canvas: frame.size, scale: 1)
 
         var clicks = 0
-        func shell(_ hover: CGPoint?) -> some View {
-            MenuPopoverShell(geometry: PopoverGeometryModel(), previewHover: hover) {
-                Button { clicks += 1 } label: {
-                    Color.black.opacity(0.01).frame(width: 600, height: 200).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+        let hosting = NSHostingView(rootView:
+            Button { clicks += 1 } label: {
+                Color.black.opacity(0.01).frame(width: 600, height: 200).contentShape(Rectangle())
             }
-            .defaultAppStorage(defaults)
-            .frame(width: 600)
-        }
-        let hosting = NSHostingView(rootView: shell(nil))
-        hosting.frame = CGRect(origin: .zero, size: CGSize(width: 600, height: hosting.fittingSize.height))
-        let window = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            .buttonStyle(.plain)
+            .background { PinchedFoil(distorter: distorter) }
+        )
+        hosting.frame = frame
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = hosting
         window.orderFrontRegardless()
         defer { window.close() }
+        hosting.layoutSubtreeIfNeeded()
 
-        func event(_ type: NSEvent.EventType, _ point: CGPoint) throws -> NSEvent {
-            try #require(NSEvent.mouseEvent(
-                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-            ))
+        func foil(in view: NSView) -> NSView? {
+            if String(describing: type(of: view)).contains("FoilView") { return view }
+            return view.subviews.lazy.compactMap(foil).first
         }
-        func foilIsShown(_ view: NSView) -> Bool {
-            String(describing: type(of: view)).contains("FoilView") || view.subviews.contains(where: foilIsShown)
-        }
-        func waitUntil(_ condition: () -> Bool) async throws {
-            for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
-        }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(!foilIsShown(hosting))
+        let shown = try #require(foil(in: hosting))
+        #expect(shown.layer?.contents != nil)
+        #expect(shown.hitTest(CGPoint(x: 400, y: 90)) == nil)
 
-        let inside = CGPoint(x: 400, y: 90)
-        hosting.rootView = shell(inside)
-        try await waitUntil { foilIsShown(hosting) }
-        #expect(foilIsShown(hosting))
-
-        window.sendEvent(try event(.leftMouseDown, inside))
-        window.sendEvent(try event(.leftMouseUp, inside))
-        try await waitUntil { clicks == 1 }
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(
+                with: type, location: CGPoint(x: 400, y: 90), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            )))
+        }
+        for _ in 0..<500 where clicks == 0 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(clicks == 1)
-        #expect(foilIsShown(hosting))
-
-        hosting.rootView = shell(nil)
-        try await waitUntil { !foilIsShown(hosting) }
-        #expect(!foilIsShown(hosting))
     }
 }

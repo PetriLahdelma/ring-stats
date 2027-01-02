@@ -146,6 +146,85 @@ struct BackgroundRefreshTests {
         #expect(!later, "once per day")
     }
 
+    /// A request that failed says nothing about today's scores; treating it
+    /// as "missing" announced old scores as new once the network was back.
+    @Test func scoresArrivalIgnoresFailedRequests() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-10-19T12:00:00Z"))
+        func snapshot(_ reading: MetricReading) -> HealthSnapshot {
+            HealthSnapshot(readings: [.readiness: reading], battery: nil, fetchedAt: now)
+        }
+        let arrived = MetricReading(value: "84", detail: "Good", score: 84, sourceDay: "2026-10-19")
+
+        var staleBetween = ScoresArrival()
+        var unavailableFirst = ScoresArrival()
+        var results: [Bool] = []
+        for reading in [arrived, arrived.markedStale(fetchedAt: now), arrived] {
+            results.append(staleBetween.evaluate(snapshot(reading), now: now, calendar: calendar))
+        }
+        for reading in [MetricReading.placeholder(for: .timedOut), arrived] {
+            results.append(unavailableFirst.evaluate(snapshot(reading), now: now, calendar: calendar))
+        }
+        #expect(results == [false, false, false, false, false])
+    }
+
+    /// The ring usually charges at night. Quiet hours hold the alert but must
+    /// not hide that charge, or the next drain would never be announced.
+    @Test func chargingWhileTheAlertIsHeldStillRearmsIt() {
+        var alert = LowBatteryAlert()
+        let evening = alert.evaluate(BatteryReading(level: 18, isCharging: false), isStale: false)
+        let night = alert.evaluate(BatteryReading(level: 30, isCharging: true), isStale: false, mayAnnounce: false)
+        let morning = alert.evaluate(BatteryReading(level: 40, isCharging: false), isStale: false)
+        let held = alert.evaluate(BatteryReading(level: 19, isCharging: false), isStale: false, mayAnnounce: false)
+        let nextDrain = alert.evaluate(BatteryReading(level: 17, isCharging: false), isStale: false)
+        #expect([evening, night, morning, held, nextDrain] == [18, nil, nil, nil, 17])
+    }
+
+    /// A charge between two samples shows only as a higher level. Without a
+    /// reset the drain is measured across it and looks far too slow.
+    @Test func bedtimeNudgeMeasuresTheDrainAfterAnUnseenCharge() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let morning = try #require(ISO8601DateFormatter().date(from: "2026-10-19T10:00:00Z"))
+        var nudge = BedtimeNudge()
+        var projections: [Int?] = []
+        for (hours, level) in [(0.0, 62), (5, 40), (6, 80), (9, 60)] {
+            projections.append(nudge.evaluate(
+                BatteryReading(level: level, isCharging: false), isStale: false,
+                now: morning.addingTimeInterval(hours * 3_600), quietHours: .default, threshold: 20, calendar: calendar
+            ))
+        }
+        // 20% in 3 hours leaves nothing 12 hours later; across the charge it
+        // would read as 2% in 9 hours.
+        #expect(projections == [nil, nil, nil, 0])
+    }
+
+    /// Equal start and end mean no quiet hours, so the nudge uses 22 to 7.
+    @Test func bedtimeNudgeWithoutANightUsesTheDefaultOne() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let morning = try #require(ISO8601DateFormatter().date(from: "2026-10-19T08:00:00Z"))
+        var equalHours = BedtimeNudge()
+        var defaultHours = BedtimeNudge()
+        var projected: (Int?, Int?) = (nil, nil)
+        for (hours, level) in [(0.0, 60), (11, 30)] {
+            let now = morning.addingTimeInterval(hours * 3_600)
+            let battery = BatteryReading(level: level, isCharging: false)
+            projected.0 = equalHours.evaluate(battery, isStale: false, now: now, quietHours: QuietHours(start: 9, end: 9), threshold: 20, calendar: calendar)
+            projected.1 = defaultHours.evaluate(battery, isStale: false, now: now, quietHours: .default, threshold: 20, calendar: calendar)
+        }
+        #expect(projected.0 != nil)
+        #expect(projected.0 == projected.1)
+    }
+
+    @Test func aClockSetBackDoesNotStopRefreshes() {
+        let later = now.addingTimeInterval(86_400)
+        #expect(BackgroundRefreshPolicy.shouldRefresh(lastFetchedAt: later, now: now, constrained: true))
+        #expect(!snapshot(battery: nil, at: later).isFresh(for: [.readiness], at: now, ttl: 300))
+        #expect(snapshot(battery: nil, at: now).isFresh(for: [.readiness], at: now, ttl: 300))
+    }
+
     @Test func staleOrUnknownBatteryNeverAlerts() {
         var alert = LowBatteryAlert()
         #expect(alert.evaluate(BatteryReading(level: 5, isCharging: false), isStale: true) == nil)
@@ -313,5 +392,82 @@ struct BackgroundRefreshTests {
         await model.refreshNow(metrics: [.readiness])
         #expect(watcher.announcements == 1)
         await waitUntil { await spy.scoreAnnouncements == 1 }
+    }
+
+    /// "No notifications between these hours" covers the scores too; the
+    /// first snapshot after them announces the arrival.
+    @Test func quietHoursHoldTheScoresUntilTheyEnd() async throws {
+        let calendar = Calendar.current
+        let dawn = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 19, hour: 6)))
+        let today = QueryDates.dayString(for: dawn)
+        let empty = HealthSnapshot(
+            readings: [.readiness: .placeholder(for: nil)],
+            battery: nil, fetchedAt: dawn
+        )
+        let arrived = HealthSnapshot(
+            readings: [.readiness: MetricReading(value: "84", detail: "Good", score: 84, sourceDay: today)],
+            battery: nil, fetchedAt: dawn
+        )
+        let (model, _) = model(results: [.success(empty), .success(arrived), .success(arrived)])
+        let clock = LockedClock(dawn)
+        let watcher = ScoresArrivedWatcher(
+            model: model, notifier: NotifierSpy(), isEnabled: { true },
+            quietHours: { QuietHours(start: 22, end: 7) }, now: { clock.value }
+        )
+        await model.refreshNow(metrics: [.readiness])
+        await model.refreshNow(metrics: [.readiness])
+        #expect(watcher.announcements == 0)
+        clock.value = dawn.addingTimeInterval(2 * 3_600)
+        await model.refreshNow(metrics: [.readiness])
+        #expect(watcher.announcements == 1)
+    }
+
+    /// After the clock is set back the old data has a later time than the
+    /// failed attempt, which must still count.
+    @Test func aFailedAttemptCountsAfterTheClockIsSetBack() async {
+        let clock = LockedClock(now)
+        let api = SnapshotStub(results: [
+            .success(snapshot(battery: nil, at: now)), .failure(.timedOut), .failure(.timedOut),
+        ])
+        let model = AppViewModel(
+            auth: AuthStub(configured: true, connected: true), api: api, descriptor: OuraProvider.descriptor,
+            now: { clock.value }, checkConnectionOnInit: false
+        )
+        let refresher = BackgroundRefresher(
+            model: model, power: FixedPower(isConstrained: true), metrics: { [.readiness] }, now: { clock.value }
+        )
+        #expect(await refresher.runOnce())
+        clock.value -= 86_400
+        #expect(await refresher.runOnce())
+        clock.value += 1_800
+        #expect(!(await refresher.runOnce()))
+        #expect(await api.callCount == 2)
+    }
+
+    /// Scores that arrived in quiet hours with the notification off are old
+    /// news by the time it is turned on.
+    @Test func turningScoresOnAfterQuietHoursAnnouncesNothingOld() async throws {
+        let calendar = Calendar.current
+        let dawn = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 19, hour: 6)))
+        let empty = HealthSnapshot(readings: [.readiness: .placeholder(for: nil)], battery: nil, fetchedAt: dawn)
+        let arrived = HealthSnapshot(
+            readings: [.readiness: MetricReading(
+                value: "84", detail: "Good", score: 84, sourceDay: QueryDates.dayString(for: dawn)
+            )],
+            battery: nil, fetchedAt: dawn
+        )
+        let (model, _) = model(results: [.success(empty), .success(arrived), .success(arrived)])
+        let clock = LockedClock(dawn)
+        let timesEnabled = LockedInt()
+        let watcher = ScoresArrivedWatcher(
+            model: model, notifier: NotifierSpy(), isEnabled: { timesEnabled.value > 0 },
+            quietHours: { QuietHours(start: 22, end: 7) }, now: { clock.value }
+        )
+        await model.refreshNow(metrics: [.readiness])
+        await model.refreshNow(metrics: [.readiness])
+        _ = timesEnabled.increment()
+        clock.value = dawn.addingTimeInterval(2 * 3_600)
+        await model.refreshNow(metrics: [.readiness])
+        #expect(watcher.announcements == 0)
     }
 }

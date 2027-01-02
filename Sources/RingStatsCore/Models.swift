@@ -303,7 +303,7 @@ package struct HealthSnapshot: Sendable, Equatable {
     }
 
     package func isFresh(at date: Date, ttl: TimeInterval) -> Bool {
-        hasData && date.timeIntervalSince(fetchedAt) < ttl
+        hasData && (0..<ttl).contains(date.timeIntervalSince(fetchedAt))
     }
 
     /// Whether a popover open can reuse this snapshot. A snapshot with a
@@ -319,7 +319,9 @@ package struct HealthSnapshot: Sendable, Equatable {
         let failedRequested = !transientFailures.isDisjoint(with: metrics) || batteryFailedTransiently
         // A provider's Retry-After is honored even past the TTL, so a popover
         // opened inside that window does not hit the limited endpoint again.
-        return age < (failedRequested ? retryDelay : ttl)
+        // A negative age means the clock was set back since the fetch; the
+        // snapshot must not count as fresh until the clock catches up.
+        return age >= 0 && age < (failedRequested ? retryDelay : ttl)
     }
 
     /// Combines a new refresh with the previous snapshot. A metric that failed
@@ -400,21 +402,24 @@ package enum QueryDates {
         let today = calendar.startOfDay(for: now)
         let start = calendar.date(byAdding: .day, value: -2, to: today) ?? today
         let end = calendar.date(byAdding: .day, value: 1, to: today) ?? today
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
+        let formatter = dayFormatter(timeZone: calendar.timeZone)
         return (formatter.string(from: start), formatter.string(from: end))
     }
 
     package static func dayString(for date: Date, calendar: Calendar = .current) -> String {
+        dayFormatter(timeZone: calendar.timeZone).string(from: date)
+    }
+
+    /// Reads and writes the provider's ISO 8601 days. They are always
+    /// Gregorian: a Mac set to the Buddhist or Japanese calendar would
+    /// otherwise ask for the year 2569 or 8 and get no data.
+    package static func dayFormatter(timeZone: TimeZone) -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = timeZone
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        return formatter
     }
 }
 
@@ -517,7 +522,7 @@ package enum RingStatsError: LocalizedError, Sendable, Equatable {
         case .invalidClientCredentials: "\(provider) rejected the Client ID or Client Secret. Check the developer application credentials and try again."
         case .authorizationRestartRequired: "\(provider) rejected the authorization code. Start the browser connection again."
         case .invalidRequestedScope: "\(provider) rejected a requested permission. Check the developer application scopes and reconnect."
-        case .insufficientScope: "Permission from \(provider) is missing for this statistic. Reauthorize with the requested permission."
+        case .insufficientScope: "\(provider) denied access to this statistic. Reauthorize with the requested permission, and check that your membership is active."
         case .rateLimited(let retryAfter):
             if let retryAfter, retryAfter.isFinite {
                 "\(provider) is temporarily rate limiting requests. Try again in \(Int(ceil(min(retryAfter, 3_600)))) seconds."

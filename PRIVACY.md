@@ -10,7 +10,8 @@ review its source and distributor's policy before using it.
 ## Data the app accesses
 
 After you authorize access through Oura's OAuth flow, Ring Stats derives the
-requested scopes from the statistics enabled in Appearance:
+requested scopes from the statistics enabled in Appearance, including the one
+shown in the menu bar:
 
 - daily Readiness, Sleep, and Activity scores;
 - heart-rate samples;
@@ -19,14 +20,15 @@ requested scopes from the statistics enabled in Appearance:
 
 Battery status always requires the `ring_configuration` scope. Daily scores and
 Resilience use `daily`, Heart Rate uses `heartrate`, and Stress uses `stress`.
-Only enabled statistics are fetched. Hiding a statistic stops its endpoint from
+Only enabled statistics are fetched, plus the one you choose to show in the
+menu bar. Hiding a statistic that is not in the menu bar stops its endpoint from
 being requested on later refreshes, but it does not remove a permission already
 granted to the current OAuth token. Revoke or reauthorize to change the token's
 permissions.
 
 Ring Stats also stores local display preferences such as theme, visible metric
-order, popover width, text size, the low battery alert, and which value, if
-any, to show in the menu bar. These preferences are not health data. The
+order, popover width, text size, which notifications are on with their battery
+level and quiet hours, and which value, if any, to show in the menu bar. These preferences are not health data. The
 menu bar value is off by default; when you turn it on, the chosen stat or a
 low battery percentage is drawn in the menu bar, where anyone who can see
 your screen can read it. **Open at login** is off by default; macOS keeps that
@@ -88,7 +90,7 @@ macOS manages retention of the unified log.
 these recent events. You can read it in full and then copy or save it yourself.
 Ring Stats never sends it anywhere.
 
-While the app runs, it refreshes the visible statistics in the background
+While the app runs, it refreshes the same statistics in the background
 every 30 minutes, or at most every two hours on battery power or in Low Power
 Mode, using the same in-memory handling. Notifications are off by default and
 are created on your Mac by macOS; nothing is sent anywhere. If you turn them
@@ -111,8 +113,9 @@ application.
 
 Health responses disappear when the in-memory application state is replaced or
 the app quits. When a refresh fails, entirely or for individual statistics, the
-previous in-memory values stay on screen marked "Not updated" until a later
-refresh succeeds or the app quits. Choosing **Disconnect & Delete Local Data** attempts to revoke
+previous in-memory values stay on screen marked as stale until a later
+refresh succeeds or the app quits; a statistic that
+keeps failing while others refresh is dropped after a day. Choosing **Disconnect & Delete Local Data** attempts to revoke
 the current Oura authorization and removes the saved Client ID, Client Secret,
 current and queued access tokens, and refresh token from the macOS Keychain. Local display
 preferences remain in `UserDefaults` until the preference domain is removed.

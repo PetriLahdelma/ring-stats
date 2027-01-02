@@ -62,7 +62,7 @@ NSStatusItem / AppDelegate
 - `Views/` holds one file per surface: `PopoverChrome` (bubble shell and
   background), `MenuPopoverView` (strip, footer, refresh status),
   `MetricGauge` (the tile and its `MetricTileAnatomy`), `MetricReordering`,
-  `AppearanceSettingsView`, `ConnectionSettingsView` (three-step onboarding and
+  `AppearanceSettingsView`, `ConnectionSettingsView` (two-step onboarding and
   management), `AboutCreditsView`, `DiagnosticsView`, and `Theme` tokens.
 - `Diagnostics.swift` (Core) defines the typed `DiagnosticEvent` model and the
   unified-log and in-memory `DiagnosticsLog`. `DiagnosticsReport.swift` (app)
@@ -91,11 +91,12 @@ NSStatusItem / AppDelegate
 1. The user registers `http://localhost:43828/oauth/callback` and supplies their
    own Oura Client ID and Client Secret.
 2. Ring Stats saves those credentials in Keychain and requests scopes derived
-   from enabled metrics plus `ring_configuration` for battery.
+   from the requested metrics (`RequestedMetrics`: the visible stats, plus the
+   one chosen for the menu bar) and `ring_configuration` for battery.
 3. Oura redirects the browser to the temporary loopback listener. Ring Stats
    validates the callback and exchanges the code at the documented token
    endpoint.
-4. `OuraAPI` requests only enabled metrics plus battery. Results become one
+4. `OuraAPI` requests only those metrics plus battery. Results become one
    in-memory `HealthSnapshot`; health responses are not written to a database.
 5. Reopening the popover refreshes data when the snapshot is at least five
    minutes old, or at least a minute old (longer if Oura sent Retry-After)
@@ -105,7 +106,8 @@ NSStatusItem / AppDelegate
    to 24 hours, the battery does the same, missing permission (including for
    the battery) and "no data yet" are shown as they are, and the outcome
    (succeeded, partial, failed) drives the status line. A whole-refresh
-   failure keeps the previous snapshot.
+   failure keeps the previous snapshot; if it was a rate limit, opening the
+   popover waits for Retry-After (one minute to one hour) before asking again.
 6. Disconnect attempts remote revocation and deletes local credentials and
    tokens even when revocation cannot complete.
 
@@ -116,7 +118,7 @@ NSStatusItem / AppDelegate
 | Health snapshot | Process memory | Until replaced or app quits |
 | OAuth credentials and current/queued tokens | macOS Keychain | Until successful revocation, disconnect, or manual deletion |
 | Empty OAuth migration tombstone | macOS Keychain | May remain after token deletion to prevent legacy-token reimport |
-| Theme, metric order/visibility, width, text size, low battery alert, menu bar value | `UserDefaults` | Until preference-domain deletion |
+| Theme, metric order/visibility, width, text size, notification choices and quiet hours, menu bar value | `UserDefaults` | Until preference-domain deletion |
 | Open at login | macOS login items (`SMAppService`) | Until turned off in Appearance or System Settings |
 | OAuth state/callback listener | Process memory | One authorization attempt |
 | Diagnostic events (no values or secrets) | Unified log and a 200-event memory buffer | macOS log retention; buffer until quit |
@@ -144,15 +146,21 @@ credential.
 - A stable bundle identifier and Developer ID signature support consistent
   Keychain access across releases.
 
-## Background refresh and low battery alert
+## Background refresh and notifications
 
 `Background/BackgroundRefresher.swift` schedules an `NSBackgroundActivityScheduler`
 every 30 minutes. Each pass calls the same `refreshOnOpen` as the popover, so
-it fetches only visible stats and reuses fresh data. `BackgroundRefreshPolicy`
+it fetches only the visible stats and the menu bar one, and reuses fresh data. `BackgroundRefreshPolicy`
 (Core) skips a pass on battery power or in Low Power Mode until the data is
 about two hours old. `LowBatteryWatcher` observes every snapshot the model
-publishes and uses `LowBatteryAlert` (Core) to notify once below 20% until the
-ring charges, never for a stale reading. Its state is in memory only.
+publishes and uses `LowBatteryAlert` (Core) to notify once below the chosen
+level until the ring charges, never for a stale reading, and `BedtimeNudge` to
+suggest charging in the evening when today's drain would leave the ring low by
+morning. `ScoresArrivedWatcher` uses `ScoresArrival` to announce the day's
+scores once, and only after it saw them missing. During quiet hours the
+policies keep evaluating with `mayAnnounce: false`, so a charge at night still
+re-arms the alert and a held notification is sent by the first refresh after
+they end. All of this state is in memory only.
 
 ## Shortcuts actions
 
