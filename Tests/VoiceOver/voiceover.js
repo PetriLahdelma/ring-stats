@@ -40,6 +40,27 @@ async function walk(limit, wanted) {
   return { found: false, all };
 }
 
+/// The app's open windows, as macOS lists them for assistive technology.
+function openWindows() {
+  const script = `tell application "System Events" to get title of windows of process "RingStats"`;
+  const result = spawnSync("/usr/bin/osascript", ["-e", script], { encoding: "utf8", timeout: 15_000 });
+  return (result.stdout || result.stderr || "").trim() || "none";
+}
+
+/// Puts the pointer on the app's menu-bar icon and returns where that is.
+function pointAtIcon() {
+  const script = `
+    ObjC.import("CoreGraphics");
+    const bars = Application("System Events").processes.byName("RingStats").menuBars;
+    const item = bars[bars.length - 1].menuBarItems[0];
+    const [x, y] = item.position(), [width, height] = item.size();
+    const point = { x: x + width / 2, y: y + height / 2 };
+    $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, $.kCGEventMouseMoved, point, 0));
+    JSON.stringify(point);`;
+  const result = spawnSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8", timeout: 15_000 });
+  return (result.stdout || result.stderr || "no answer").trim();
+}
+
 const failures = [];
 function expect(condition, message) {
   note(`${condition ? "ok" : "FAILED"}: ${message}`);
@@ -81,34 +102,23 @@ async function main() {
 
   // VoiceOver's own keys include Control, which used to open the menu here.
   note("# Menu-bar icon");
+  note(`  windows: ${openWindows()}`);
   await voiceOver.press("Escape");
-  await pause(500);
-  const { moveToMenuBar, moveToFirstStatusMenuInMenuBar } = voiceOver.keyboardCommands;
-  const routes = {
-    "VO-M twice, slowly": async () => {
-      await voiceOver.perform(moveToMenuBar);
-      await heard("  first VO-M");
-      await voiceOver.perform(moveToMenuBar);
-    },
-    "VO-M-M": () => voiceOver.perform(moveToFirstStatusMenuInMenuBar),
-    "the status menus command": () => voiceOver.perform(voiceOver.commanderCommands.GO_TO_STATUS_MENUS),
-  };
-  let onIcon = false;
-  for (const [name, go] of Object.entries(routes)) {
-    note(`  route: ${name}`);
-    execFileSync("/usr/bin/open", [app]);
-    await pause(1_500);
-    await go();
-    screenshot(`3-${name.replaceAll(/\W+/g, "-")}`);
-    onIcon = /Ring Stats/i.test(await heard("  arrived"));
-    if (!onIcon) onIcon = (await walk(3, /Ring Stats/i)).found;
-    if (onIcon) break;
-  }
+  await pause(1_000);
+  note(`  windows after Escape: ${openWindows()}`);
+  // On a runner, VoiceOver's own commands for the status menus stop at an
+  // empty "Status Menus" place, so bring its cursor to the icon by pointer.
+  note(`  pointer: ${pointAtIcon()}`);
+  await voiceOver.perform(voiceOver.commanderCommands.MOVE_VOICEOVER_CURSOR_TO_MOUSE_POINTER);
+  screenshot("3-on-icon");
+  const onIcon = /Ring Stats/i.test(await heard("  arrived"));
   expect(onIcon, "VoiceOver finds the menu-bar icon");
   if (onIcon) {
-    await voiceOver.act();
+    // The real keys: Guidepup's act() presses without Control and Option.
+    await voiceOver.perform(voiceOver.keyboardCommands.performDefaultActionForItem);
     await pause(1_500);
     screenshot("4-icon-pressed");
+    note(`  windows after VO-Space: ${openWindows()}`);
     await heard("  after VO-Space");
     const opened = await walk(4);
     expect(/Stats.*scroll area|Example values/i.test(opened.all.join("\n")), "VO-Space on the icon opens the popover, not the menu");
