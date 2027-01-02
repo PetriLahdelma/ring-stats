@@ -81,6 +81,10 @@ struct DiagnosticsView: View {
         panel.allowedContentTypes = [.plainText]
         panel.nameFieldStringValue = "Ring Stats Diagnostics.txt"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? Data(report.utf8).write(to: url, options: .atomic)
+        do {
+            try Data(report.utf8).write(to: url, options: .atomic)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
 }

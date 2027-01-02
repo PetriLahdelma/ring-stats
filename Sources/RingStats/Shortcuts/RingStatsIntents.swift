@@ -8,12 +8,6 @@ import RingStatsCore
 enum ShortcutBridge {
     static weak var model: AppViewModel?
 
-    static var visibleMetrics: [Metric] {
-        MetricConfiguration.decode(
-            UserDefaults.standard.string(forKey: MetricConfiguration.storageKey)
-        ).visibleMetrics
-    }
-
     static func connectedModel() throws(ShortcutFailure) -> AppViewModel {
         guard let model else { throw .notConnected }
         return model
@@ -63,7 +57,7 @@ struct GetRingStatIntent: AppIntent {
             let answer = try await ShortcutAnswers.reading(
                 for: stat.metric,
                 model: model,
-                visible: ShortcutBridge.visibleMetrics
+                requested: RequestedMetrics.current
             )
             return .result(value: answer.value, dialog: IntentDialog(stringLiteral: answer.dialog))
         } catch {
@@ -82,7 +76,7 @@ struct GetRingBatteryIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         do {
             let model = try ShortcutBridge.connectedModel()
-            let answer = try await ShortcutAnswers.battery(model: model, visible: ShortcutBridge.visibleMetrics)
+            let answer = try await ShortcutAnswers.battery(model: model, requested: RequestedMetrics.current)
             return .result(value: answer.value, dialog: IntentDialog(stringLiteral: answer.dialog))
         } catch {
             throw ShortcutIntentError(error)

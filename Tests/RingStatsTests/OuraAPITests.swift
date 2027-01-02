@@ -283,5 +283,32 @@ extension HTTPStubbedTests {
             #expect(snapshot.readings[.resilience]?.value == "Solid")
             #expect(snapshot.readings[.resilience]?.sourceDay == "2026-09-25")
         }
+
+        @Test func aRateLimitedRefreshReportsTheLongestWait() async throws {
+            let waits = LockedInt()
+            let recorder = HTTPStubRecorder { request in
+                let wait = ["60", "600", "90"][(waits.increment() - 1) % 3]
+                return stubResponse(request, 429, "{}", headers: ["Retry-After": wait])
+            }
+            let api = OuraAPI(auth: AccessTokenStub(tokens: ["access"]), session: recorder.session)
+            await #expect(throws: RingStatsError.rateLimited(retryAfter: 600)) {
+                _ = try await api.fetchSnapshot(metrics: [.readiness, .stress], now: Date())
+            }
+        }
+
+        /// Oura answers 403 both for a permission that was not granted and for
+        /// a lapsed membership. When that covers everything, the tiles say so
+        /// instead of the refresh failing with only a Retry.
+        @Test func accessDeniedToEverythingIsAnAnswer() async throws {
+            let recorder = HTTPStubRecorder { request in stubResponse(request, 403, "{}") }
+            let api = OuraAPI(auth: AccessTokenStub(tokens: ["access"]), session: recorder.session)
+
+            let snapshot = try await api.fetchSnapshot(metrics: [.readiness, .stress], now: Date())
+
+            #expect(snapshot.readings.values.allSatisfy { $0.availability == .permissionRequired })
+            #expect(snapshot.readings.count == 2)
+            #expect(snapshot.batteryNeedsPermission)
+            #expect(!snapshot.hasTransientFailures)
+        }
     }
 }

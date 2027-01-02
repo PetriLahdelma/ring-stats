@@ -123,6 +123,7 @@ actor AuthStub: OAuthServicing {
     func disconnect() async throws { isConfigured = false; isConnected = false }
     func exchange(code: String) async throws { isConnected = true }
     func markConnected() { isConnected = true }
+    func setStartupError(_ error: RingStatsError?) { startupError = error }
     func markDisconnected() { isConnected = false }
     func accessToken(forceRefresh: Bool) async throws -> String { "access" }
     func invalidateAuthorization() async throws { isConnected = false }
@@ -194,6 +195,29 @@ final class SaveFailingAfterLoadStore: CredentialStoring, @unchecked Sendable {
 
     func save<T: Encodable & Sendable>(_ value: T, account: String) throws {
         if failSaves { throw RingStatsError.credentialStore("Keychain locked.") }
+        try backing.save(value, account: account)
+    }
+
+    func delete(account: String) throws { try backing.delete(account: account) }
+}
+
+/// Saves normally and rejects reads while `failLoads` is set.
+final class LoadFailingStore: CredentialStoring, @unchecked Sendable {
+    private let backing = TestCredentialStore()
+    private let lock = NSLock()
+    private var failing = false
+
+    var failLoads: Bool {
+        get { lock.withLock { failing } }
+        set { lock.withLock { failing = newValue } }
+    }
+
+    func load<T: Decodable & Sendable>(_ type: T.Type, account: String) throws -> T? {
+        if failLoads { throw RingStatsError.credentialStore("Keychain locked.") }
+        return try backing.load(type, account: account)
+    }
+
+    func save<T: Encodable & Sendable>(_ value: T, account: String) throws {
         try backing.save(value, account: account)
     }
 

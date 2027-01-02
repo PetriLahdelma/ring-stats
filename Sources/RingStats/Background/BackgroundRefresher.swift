@@ -73,10 +73,11 @@ final class BackgroundRefresher {
             return false
         }
         // A failed attempt counts, or a Mac on battery with no network would
-        // retry every wake instead of every two hours.
-        let lastAttempt = [model.lastUpdatedAt, model.lastRefreshAttemptAt].compactMap { $0 }.max()
+        // retry every wake instead of every two hours. The latest attempt is
+        // used even when older data has a later time, after the clock was set
+        // back.
         guard BackgroundRefreshPolicy.shouldRefresh(
-            lastFetchedAt: lastAttempt,
+            lastFetchedAt: model.lastRefreshAttemptAt,
             now: now(),
             constrained: power.isConstrained
         ) else {

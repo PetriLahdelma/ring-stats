@@ -338,15 +338,6 @@ extension View {
             .padding(.vertical, -vertical)
     }
 
-    /// Describes a web link to VoiceOver as a button that opens the browser.
-    /// A SwiftUI link has no content of its own there, so VoiceOver adds
-    /// "content is empty" to its name.
-    func readsAsButton() -> some View {
-        accessibilityRemoveTraits(.isLink)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Opens in your browser")
-    }
-
     /// Reads the stored Text Size preference and applies it to this subtree.
     /// Every window root and the popover shell use it.
     func followsTextSizePreference() -> some View {

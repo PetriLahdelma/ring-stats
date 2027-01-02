@@ -206,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .sink { [weak self] _ in self?.updateStatusItemValue() }
         lowBatteryWatcher = LowBatteryWatcher(model: model)
         scoresArrivedWatcher = ScoresArrivedWatcher(model: model)
-        let refresher = BackgroundRefresher(model: model) { [weak self] in self?.visibleMetrics ?? [] }
+        let refresher = BackgroundRefresher(model: model) { RequestedMetrics.current }
         refresher.start()
         backgroundRefresher = refresher
         Task { [weak self] in
@@ -337,24 +337,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         refreshPopover(force: false)
     }
 
-    /// The stats to fetch: the visible ones, plus the one shown in the menu
-    /// bar, which may be hidden in the popover.
-    private var visibleMetrics: Set<Metric> {
-        let stored = UserDefaults.standard.string(forKey: MetricConfiguration.storageKey)
-        var metrics = Set(MetricConfiguration.decode(stored).visibleMetrics)
-        let menuBar = MenuBarValuePreference.resolve(UserDefaults.standard.string(forKey: MenuBarValuePreference.storageKey))
-        if let metric = menuBar.metric { metrics.insert(metric) }
-        return metrics
-    }
-
     private func refreshPopover(force: Bool) {
         Task { [weak self] in
             guard let self else { return }
             if force {
-                await model.refreshNow(metrics: visibleMetrics)
+                await model.refreshNow(metrics: RequestedMetrics.current)
                 RefreshAnnouncement.post(for: model.lastRefreshOutcome)
             } else {
-                await model.refreshOnOpen(metrics: visibleMetrics)
+                await model.refreshOnOpen(metrics: RequestedMetrics.current)
             }
             resizeVisiblePopoverToFit()
         }
@@ -506,7 +496,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(.separator())
 
         let refreshItem = NSMenuItem(
-            title: model.loading ? "Refreshing…" : "Refresh Now",
+            title: model.isRefreshing ? "Refreshing…" : "Refresh Now",
             action: #selector(refreshFromMenu(_:)),
             keyEquivalent: "r"
         )
@@ -516,7 +506,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(refreshItem)
 
         let reauthorizeItem = NSMenuItem(
-            title: model.loading ? "Reauthorizing…" : "Reauthorize Permissions",
+            title: model.isAuthorizing ? "Reauthorizing…" : "Reauthorize Permissions",
             action: #selector(reauthorizeFromMenu(_:)),
             keyEquivalent: ""
         )
@@ -725,7 +715,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func reauthorizeFromMenu(_ sender: NSMenuItem) {
-        Task { await model.reauthorizeAndAnnounce(metrics: visibleMetrics) }
+        Task { await model.reauthorizeAndAnnounce(metrics: RequestedMetrics.current) }
     }
 
     @objc private func refreshFromMenu(_ sender: NSMenuItem) {
