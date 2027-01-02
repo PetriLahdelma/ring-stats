@@ -382,32 +382,46 @@ struct ConnectionSettingsView: View {
 
     // MARK: Management
 
+    private var reauthorizeButton: some View {
+        Button(action: reauthorize) {
+            Text(model.isAuthorizing ? "Reauthorizing…" : "Reauthorize Permissions")
+                .scaledFont(.body, weight: model.connected ? .regular : .medium)
+        }
+        .keyboardActivatable(action: reauthorize)
+        .disabled(model.loading)
+    }
+
     private var management: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("\(model.descriptor.displayName) Connection")
                 .windowTitle()
-            Label(
-                model.connected ? "\(model.descriptor.displayName) account connected" : "\(model.descriptor.displayName) authorization required",
-                systemImage: model.connected ? "checkmark.circle" : "exclamationmark.circle"
-            )
-            .scaledFont(.callout, weight: .medium)
-            if let error = model.errorMessage {
-                Text(error)
-                    .scaledFont(.caption)
-                    .foregroundStyle(Palette.alertText)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
+                Label {
+                    Text(model.connected ? "\(model.descriptor.displayName) account connected" : "\(model.descriptor.displayName) authorization required")
+                } icon: {
+                    Image(systemName: model.connected ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                        .foregroundStyle(model.connected ? Palette.signalBlue : Palette.alertText)
+                }
+                .scaledFont(.body, weight: .medium)
+                if let error = model.errorMessage {
+                    Text(error)
+                        .scaledFont(.caption)
+                        .foregroundStyle(Palette.alertText)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if model.connected {
+                    reauthorizeButton
+                } else {
+                    // Without authorization this is the next step, so it
+                    // looks like one.
+                    reauthorizeButton.buttonStyle(.primaryAction)
+                }
             }
-            Button(action: reauthorize) {
-                Text(model.isAuthorizing ? "Reauthorizing…" : "Reauthorize Permissions").scaledFont(.body)
-            }
-                .keyboardActivatable(action: reauthorize)
-            .disabled(model.loading)
+            .settingsCardRow()
+            .settingsCard()
 
-            Divider()
-                .overlay(Palette.separator)
-
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Disconnecting revokes the current token and deletes the saved client credentials from this Mac.")
                     .scaledFont(.caption)
                     .foregroundStyle(Palette.secondaryInk)
@@ -420,6 +434,8 @@ struct ConnectionSettingsView: View {
                 .keyboardActivatable { showingDisconnectConfirmation = true }
                 .disabled(model.loading)
             }
+            .settingsCardRow()
+            .settingsCard()
         }
     }
 }

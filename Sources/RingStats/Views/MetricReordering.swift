@@ -48,9 +48,32 @@ struct MetricStripLayout: Equatable, Sendable {
     static let standard = MetricStripLayout(scale: 1)
 
     let scale: CGFloat
+    /// The gap between tiles. The minimum unless the strip was fitted to a
+    /// wider popover.
+    let spacing: CGFloat
+
+    init(scale: CGFloat) {
+        self.scale = scale
+        spacing = (16 * scale).rounded()
+    }
+
+    /// A strip of `count` tiles spread over `width`, so the first and last
+    /// tiles meet both edges instead of leaving a hole on the right. The gap
+    /// stops growing at 88 points, and a shorter strip is centered by the
+    /// view; when the tiles do not fit, the gap is the minimum and they scroll.
+    init(scale: CGFloat, count: Int, fitting width: CGFloat) {
+        let minimum = MetricStripLayout(scale: scale)
+        self.scale = scale
+        guard count > 1, width > 0 else {
+            spacing = minimum.spacing
+            return
+        }
+        let free = width - CGFloat(count) * minimum.itemWidth
+        let even = (free / CGFloat(count - 1)).rounded(.down)
+        spacing = min(max(even, minimum.spacing), (88 * scale).rounded())
+    }
 
     var itemWidth: CGFloat { (92 * scale).rounded() }
-    var spacing: CGFloat { (16 * scale).rounded() }
     var stride: CGFloat { itemWidth + spacing }
 
     func centerX(at index: Int) -> CGFloat {

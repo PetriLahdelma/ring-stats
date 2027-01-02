@@ -207,6 +207,16 @@ extension AppTheme {
         }
     }
 
+    /// The hairline around the popover. Light on dark themes, where a black
+    /// line left no edge against a dark desktop.
+    var outline: Color {
+        switch self {
+        case .ringStats: Palette.adaptive(.black.opacity(0.18), .white.opacity(0.18))
+        case .landscape: .white.opacity(0.24)
+        case .holographic: .black.opacity(0.18)
+        }
+    }
+
     /// Failure and staleness text. Landscape uses a lighter tint that stays
     /// legible on the darkened photograph.
     var alert: Color {

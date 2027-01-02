@@ -83,6 +83,20 @@ struct StateGalleryTests {
     /// overflow is checked by eye in the gallery rather than by measurement.
     @Test func windowsRenderAtEveryTextSize() async throws {
         let gallery = try GalleryWriter(subdirectory: "windows")
+        GalleryFixture.loadLandscapePhoto()
+        // Once set up, Connection shows its status page instead of the steps.
+        func management(connected: Bool) async -> AppViewModel {
+            let model = AppViewModel(
+                auth: AuthStub(configured: true, connected: connected),
+                api: SnapshotStub(results: []),
+                descriptor: OuraProvider.descriptor,
+                checkConnectionOnInit: false
+            )
+            await model.updateConnectionState()
+            return model
+        }
+        let connected = await management(connected: true)
+        let unauthorized = await management(connected: false)
         let model = AppViewModel(
             auth: AuthStub(configured: false, connected: false),
             api: SnapshotStub(results: []),
@@ -99,6 +113,8 @@ struct StateGalleryTests {
                 ("appearance-stats-selected", AnyView(AppearanceSettingsView(initialTab: .stats, initialSelection: .sleep)), nil),
                 ("about", AnyView(AboutCreditsView()), nil),
                 ("diagnostics", AnyView(DiagnosticsView().environmentObject(model)), DiagnosticsView.baseSize.height),
+                ("connection-management", AnyView(ConnectionSettingsView().environmentObject(connected)), ConnectionSettingsView.windowHeight),
+                ("connection-unauthorized", AnyView(ConnectionSettingsView().environmentObject(unauthorized)), ConnectionSettingsView.windowHeight),
             ] + ConnectionStep.allCases.map { step in
                 ("connection-\(step.rawValue)",
                  AnyView(ConnectionSettingsView(initialStep: step, onShowExample: {}).environmentObject(model)),
@@ -392,7 +408,7 @@ struct GalleryFixture {
         baseScopes: []
     )
 
-    private static func loadLandscapePhoto() {
+    static func loadLandscapePhoto() {
         guard MenuPopoverBackground.landscapeImageOverride == nil else { return }
         let photo = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

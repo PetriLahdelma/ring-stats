@@ -126,8 +126,8 @@ manual check** (implemented, not yet confirmed with assistive technology), or
 
 Ratios use WCAG 2.x relative luminance. Default theme text is measured on
 Canvas Warm (`#F4F1EC`). Landscape is measured against the brightest pixel of
-the bundled photograph under its lightest veil, `rgb(108, 92, 81)`, which is
-the worst case; the 95th-percentile background is `rgb(69, 72, 80)`.
+the bundled photograph under its veil at any popover size, `rgb(86, 97, 96)`;
+`landscapeVeilKeepsDetailTextLegibleAtEverySize` measures the photograph itself.
 Holographic is measured against the darkest pixel of the bundled marble, pink
 `rgb(243, 185, 223)`, which is the worst case for its black text.
 
@@ -141,9 +141,9 @@ Holographic is measured against the darkest pixel of the bundled marble, pink
 | Alert text `#B23A2E` | "Not updated", failures | 5.27:1 | 4.5:1 |
 | Alert `#E05C4E` | Low-battery icon only | 3.21:1 | 3:1 (non-text) |
 | Signal blue `#375377` | Arcs, actions | 6.99:1 | 3:1 |
-| White | Landscape values and titles | 6.37:1 worst, 9.08:1 typical | 4.5:1 |
-| White at 78% | Landscape details | 4.63:1 worst, 6.30:1 typical | 4.5:1 |
-| Landscape alert `#FFD4CC` | Landscape failures | 4.73:1 worst | 4.5:1 |
+| White | Landscape values and titles | 6.41:1 worst | 4.5:1 |
+| White at 78% | Landscape details | 4.66:1 worst | 4.5:1 |
+| Landscape alert `#FFD4CC` | Landscape failures | 4.75:1 worst | 4.5:1 |
 | Holographic ink `#0D0F10` | Holographic values, titles, arcs | 11.73:1 worst | 4.5:1 |
 | Holographic ink at 68% | Holographic details | 5.39:1 worst | 4.5:1 |
 | Holographic alert `#8C2A1F` | Holographic failures and low-battery icon | 5.20:1 worst | 4.5:1 |

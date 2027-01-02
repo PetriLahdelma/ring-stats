@@ -31,7 +31,7 @@ closes the popover; so does clicking anywhere else.
   Sleep, Activity, Heart rate, Stress, and Resilience. Each shows today's
   value and a short detail line. The gauge color follows Oura's score bands.
 - **Ring battery.** The last battery level the Oura app reported, and whether
-  the ring was charging. The icon turns red below the low battery level you
+  the ring was charging. The icon fills to the exact level and turns red below the low battery level you
   chose in [Appearance](#appearance), 20% unless you change it. In the
   Landscape theme it stays white.
 - **Status line.** When the data was last updated, for example "Updated 2m
@@ -78,7 +78,7 @@ and Right Arrow keys change the tab.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/guide/appearance-dark.png">
-    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice, text size slider, and the Open at login switch" width="500">
+    <img src="../.github/assets/guide/appearance-light.png" alt="The Appearance window on the Look tab: theme choice with a picture of each, text size slider, and the Open at login switch" width="500">
   </picture>
 </p>
 <p align="center">

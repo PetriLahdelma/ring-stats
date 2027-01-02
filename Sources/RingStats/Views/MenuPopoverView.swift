@@ -49,7 +49,13 @@ struct MenuPopoverView: View {
         AppTheme.resolve(selectedThemeRaw)
     }
 
-    private var stripLayout: MetricStripLayout { MetricStripLayout(scale: textScale) }
+    private var stripLayout: MetricStripLayout {
+        MetricStripLayout(
+            scale: textScale,
+            count: displayedMetrics.count,
+            fitting: stripViewportWidth - 2 * (MetricFocusRing.outset + 1)
+        )
+    }
 
     private var metricConfiguration: MetricConfiguration {
         MetricConfiguration.decode(metricConfigurationRaw)
@@ -333,6 +339,9 @@ struct MenuPopoverView: View {
             .accessibilityLabel("Ring Stats menu")
             .accessibilityHint("Contains appearance, connection, About and Credits, diagnostics, refresh, reauthorization, and quit actions")
             .accessibilityAction { openOptionsMenu() }
+            // The glyph is narrower than its click target; let the target
+            // reach into the margin so the glyph ends where the divider does.
+            .padding(.trailing, -(6 * textScale).rounded())
     }
 
     /// A quiet action beside a filled one: text in the theme's action color.
@@ -477,8 +486,12 @@ struct MenuPopoverView: View {
                     // otherwise clip; the negative padding below gives it back
                     // so the popover keeps its size.
                     .padding(MetricFocusRing.outset + 1)
+                    // Centers a strip too short to fill the popover.
+                    .frame(minWidth: stripViewportWidth)
                 }
-                .scrollIndicators(.hidden)
+                // `.hidden` still makes room for a scroll bar when a mouse is
+                // connected. That pushed the popover's arrow out of its panel.
+                .scrollIndicators(.never)
                 // VoiceOver stops on the strip before the stats inside it.
                 .accessibilityLabel("Stats")
                 .coordinateSpace(name: MetricStripLayout.viewportSpaceName)
@@ -544,6 +557,7 @@ struct MenuPopoverView: View {
                     .keyboardActivatable(theme: theme, action: reauthorize)
                     .disabled(model.loading)
                     .accessibilityHint("Opens \(model.descriptor.displayName) authorization to grant the missing data permission")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Divider().overlay(theme.divider)
                 HStack {

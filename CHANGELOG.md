@@ -17,6 +17,15 @@ versioned GitHub releases and annotated tags for new releases.
 
 ### Changed
 
+- The stats spread across the popover, so five stats at the default width no
+  longer leave an empty space on the right.
+- The ring battery icon fills to the exact level, and its charging bolt is
+  easy to see.
+- The Landscape theme shows more of the ground and keeps its small text
+  readable over the bright sky at every width.
+- Appearance shows a small picture of each theme, and every tab groups its
+  settings in the same cards. Connection's status page matches, and About
+  shows the Ring Stats mark.
 - The open tab in Appearance is filled with the accent color, and the Client
   ID and Client Secret fields keep their labels once filled.
 - VoiceOver and Siri say "15 minutes ago" and "42 minutes" instead of "15m"
@@ -56,6 +65,12 @@ versioned GitHub releases and annotated tags for new releases.
 - Saving a diagnostics report says so when it fails.
 - The loading spinner stops when you close the popover during a refresh. It
   used to keep drawing, unseen, until the refresh ended.
+- Values under icons sit on one line; 42m sat higher than 58 before.
+- "Refreshing…" is no longer too faint to read, and only the word "Retry" is
+  underlined in the status line.
+- The popover has a visible edge in Dark Mode.
+- With a mouse connected, a popover with more stats than fit no longer loses
+  its arrow or gains an empty band under the stats.
 - Pressing the menu-bar icon with VoiceOver's keys could open the menu
   instead of the popover.
 - The text size slider had no name in VoiceOver, and the refresh status lost

@@ -20,7 +20,10 @@ struct MetricTileAnatomy: Equatable, Sendable {
     var visualSize: CGFloat { scaled(84) }
     var scoreStrokeWidth: CGFloat { scaled(8) }
     var iconFontSize: CGFloat { scaled(18) }
-    var iconValueSpacing: CGFloat { scaled(3) }
+    /// Every icon gets the same height, or a tall flame would push its value
+    /// below the value beside a flat wave.
+    var iconHeight: CGFloat { scaled(22) }
+    var iconValueSpacing: CGFloat { scaled(2) }
     var valueFontSize: CGFloat { scaled(28) }
     var compactValueFontSize: CGFloat { scaled(18) }
     var labelTopSpacing: CGFloat { scaled(12) }
@@ -180,6 +183,7 @@ struct MetricGauge: View {
                     VStack(spacing: anatomy.iconValueSpacing) {
                         Image(systemName: metric.symbolName)
                             .font(.system(size: anatomy.iconFontSize, weight: .regular))
+                            .frame(height: anatomy.iconHeight)
                         baselineAlignedValue
                     }
                     .foregroundStyle(theme.primaryContent)
@@ -372,17 +376,6 @@ struct BatteryStatusIcon: View {
         return level < LowBatteryPreference.resolvedThreshold(storedThreshold)
     }
 
-    private var symbolName: String {
-        guard let level else { return "battery.0" }
-        return switch level {
-        case ..<13: "battery.0"
-        case ..<38: "battery.25"
-        case ..<63: "battery.50"
-        case ..<88: "battery.75"
-        default: "battery.100"
-        }
-    }
-
     private var tint: Color {
         if theme == .landscape { return .white }
         // Alert red is too light for 3:1 on the pastel foil, so Holographic
@@ -392,25 +385,62 @@ struct BatteryStatusIcon: View {
     }
 
     var body: some View {
-        ZStack {
-            Image(systemName: symbolName)
-                .scaledFont(size: 17, weight: .medium)
-            if charging {
-                // Cut a slightly larger bolt out of the fill, then draw the
-                // bolt inside the gap, as macOS does, so it stays visible at
-                // every level instead of vanishing into a full battery.
-                Image(systemName: "bolt.fill")
-                    .scaledFont(size: 10, weight: .black)
-                    .offset(x: -1)
-                    .blendMode(.destinationOut)
-                Image(systemName: "bolt.fill")
-                    .scaledFont(size: 8, weight: .bold)
-                    .offset(x: -1)
+        BatteryGlyph(level: level, charging: charging)
+            .compositingGroup()
+            .frame(width: (26 * textScale).rounded(), height: (16 * textScale).rounded())
+            .foregroundStyle(tint)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A battery drawn like the one in the macOS menu bar: the fill follows the
+/// level exactly, where the SF Symbol has five steps and is empty at 12%. A
+/// charging battery carries a bolt with a clear gap around it, so the bolt
+/// reads on both the filled and the empty part.
+struct BatteryGlyph: View {
+    let level: Int?
+    let charging: Bool
+
+    /// How much of the battery is filled, from 0 to 1. An unknown level is
+    /// empty; any charge at all shows a sliver.
+    nonisolated static func fillFraction(_ level: Int?) -> CGFloat {
+        guard let level, level > 0 else { return 0 }
+        return max(0.08, CGFloat(min(level, 100)) / 100)
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            // Drawn on a 26 by 16 grid.
+            let unit = size.width / 26
+            context.scaleBy(x: unit, y: unit)
+            let ink = GraphicsContext.Shading.foreground
+            let shell = CGRect(x: 0.6, y: 2.1, width: 21.8, height: 11.8)
+            context.stroke(Path(roundedRect: shell, cornerRadius: 3.6, style: .continuous), with: ink, lineWidth: 1.2)
+            context.fill(
+                Path(roundedRect: CGRect(x: 23.7, y: 6, width: 1.6, height: 4), cornerRadius: 0.8, style: .continuous),
+                with: ink
+            )
+            var cell = shell.insetBy(dx: 2, dy: 2)
+            cell.size.width *= Self.fillFraction(level)
+            if cell.width > 0 {
+                let radius = min(1.9, cell.width / 2)
+                context.fill(Path(roundedRect: cell, cornerRadius: radius, style: .continuous), with: ink)
             }
+            guard charging else { return }
+            var bolt = Path()
+            bolt.addLines([
+                CGPoint(x: 12.9, y: 1.6),
+                CGPoint(x: 7.6, y: 8.9),
+                CGPoint(x: 11.1, y: 8.9),
+                CGPoint(x: 10.1, y: 14.4),
+                CGPoint(x: 15.4, y: 7.1),
+                CGPoint(x: 11.9, y: 7.1),
+            ])
+            bolt.closeSubpath()
+            context.blendMode = .destinationOut
+            context.stroke(bolt, with: .color(.black), style: StrokeStyle(lineWidth: 2.8, lineJoin: .round))
+            context.blendMode = .normal
+            context.fill(bolt, with: ink)
         }
-        .compositingGroup()
-        .frame(width: (22 * textScale).rounded(), height: (20 * textScale).rounded())
-        .foregroundStyle(tint)
-        .accessibilityHidden(true)
     }
 }

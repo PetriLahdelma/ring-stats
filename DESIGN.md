@@ -97,7 +97,7 @@ Use tabular numerals for values. Sentence case only.
 
 All type and tile geometry scale with Appearance > Text size (1, 1.15, or 1.3 times). The figures below are at Standard.
 
-The popover defaults to 680pt wide and can be resized horizontally from 420pt to 840pt, with 24pt outer padding. Its chosen width persists. The rounded arrow remains visually anchored to the menu-bar icon while either side is resized. A horizontal scroll view contains 92pt metric tiles with 16pt gaps. Default order is Readiness, Sleep, Activity, Heart Rate, and Stress; Resilience is available through customization. There is no Customize tile or button in the popover; stats are customized from Appearance in the options menu, so nothing competes with health data. When tiles continue past an edge, that edge fades over 28pt, and VoiceOver hears "More stats are available by scrolling". Visible shortcuts can be dragged into a new order directly in the popover, using the same stored order as Appearance. A one-pixel warm separator divides shortcuts from the battery and options row. The refresh status sits at the top trailing edge inside the existing top inset:
+The popover defaults to 680pt wide and can be resized horizontally from 420pt to 840pt, with 24pt outer padding. Its chosen width persists. The rounded arrow remains visually anchored to the menu-bar icon while either side is resized. A horizontal scroll view contains 92pt metric tiles with gaps of at least 16pt. When the tiles fit, the gaps grow, up to 88pt, so the first and last tile meet both margins; a strip still shorter than the popover is centered. Default order is Readiness, Sleep, Activity, Heart Rate, and Stress; Resilience is available through customization. There is no Customize tile or button in the popover; stats are customized from Appearance in the options menu, so nothing competes with health data. When tiles continue past an edge, that edge fades over 28pt, and VoiceOver hears "More stats are available by scrolling". Visible shortcuts can be dragged into a new order directly in the popover, using the same stored order as Appearance. A one-pixel warm separator divides shortcuts from the battery and options row. The refresh status sits at the top trailing edge inside the existing top inset:
 
 - While fetching: a small spinner and "Refreshing…".
 - After a successful refresh: "Updated just now" for three seconds, then it fades out so the strip stays quiet.
@@ -111,7 +111,7 @@ Users resize the popover horizontally only. Its height follows its content and i
 
 ## Elevation & Depth
 
-Use native macOS popover/window elevation. The Ring Stats theme adds no custom shadows, glass layers, gradients, or visual effects; Landscape permits only a dark photographic contrast veil, and Holographic only its bundled pastel marble.
+Use native macOS popover/window elevation. The Ring Stats theme adds no custom shadows, glass layers, gradients, or visual effects. The popover's 1pt outline is black at 18%, or white at 18% in Dark Mode. Landscape permits only a dark photographic contrast veil, and Holographic only its bundled pastel marble.
 
 ## Themes
 
@@ -121,7 +121,7 @@ Use native macOS popover/window elevation. The Ring Stats theme adds no custom s
 
 ### Landscape
 - An original bundled Nordic landscape photograph spans the entire popover width and height.
-- A dark vertical veil protects contrast without obscuring the terrain.
+- A dark vertical veil protects contrast without obscuring the terrain: 50% at the top, 56% over the bright band of sky, and down to 22% over the ground, which is already dark. A test measures it on the photograph.
 - Score charts are replaced by a white native icon and number, with the metric name and the same detail line as the default theme beneath. Landscape changes presentation only: every label, band, and state that appears in Ring Stats appears here too.
 - Numbers, labels, battery artwork, dividers, and actions use white with controlled opacity hierarchy.
 - The photo contains no embedded UI, text, logos, people, or product imagery.
@@ -138,7 +138,7 @@ Use native macOS popover/window elevation. The Ring Stats theme adds no custom s
 ### Metric Tile Anatomy
 Every tile has the same zones in the same order (`MetricTileAnatomy` in code), so themes and metrics vary content, never layout:
 
-1. **Visual zone**, `84pt` square: score ring, or icon above value.
+1. **Visual zone**, `84pt` square: score ring, or icon above value. Every icon has the same 22pt height, so its own shape never moves the value.
 2. **Value baseline**: every value sits on the baseline of a 28pt reference line, including Resilience's 18pt level, so mixed sizes align without per-metric offsets.
 3. **Title**, 12pt semibold, `12pt` below the visual zone.
 4. **Detail**, 11pt, one line: score band, source day ("From yesterday"), sample age ("bpm · 7m ago"), or state ("Stale · 2h", "Needs access", "No data yet", "Unavailable"). Every possible detail fits the 92pt tile; a test measures them.
@@ -178,7 +178,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - Off by default. Appearance, "In the menu bar", offers Nothing, Readiness, Sleep, Activity, Heart rate (shown as "58 bpm"), or "Battery, only when low". Stress ("42m") and Resilience ("Solid") are not offered because they do not read on their own beside an icon. The value is drawn as text beside the template icon in the menu bar's 12pt medium monospaced-digit font. A stale stat still shows, as in the popover; a stale battery level does not, because "low" must be current to be worth a glance. VoiceOver reads "Ring Stats, Readiness 84".
 
 ### Battery Row
-- A native macOS battery symbol followed by the percentage. While the ring charges, a bolt is cut out of the battery fill, as macOS does, so it stays visible at every level.
+- A battery drawn like the macOS menu bar's, followed by the percentage. Its fill follows the exact level. While the ring charges, it carries a bolt with a clear gap around it, so the bolt stays visible at every level.
 - Not charging is the usual state and shows no text. A charging ring adds "Charging", and a ring in its charger at 100% reads "Charged". VoiceOver always hears the state, including "Not charging", because it cannot see the bolt.
 - The row shows no reading age. Oura only receives a battery reading when the ring syncs through the Oura phone app, and a ring loses only about 0.5 to 1% an hour, so the age adds noise without changing what the user does.
 - “Battery 92%” and “Charging” are separate text elements with no middle dot; the primary battery text uses full emphasis and charging state 68% ink (at least 4.5:1).
@@ -199,12 +199,13 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 
 ### About & Credits
 - Lives inside a compact native hamburger menu; no persistent icon-and-text link appears in the popover.
-- Opens a focused native window containing only the creator credit “Digitaltableteur,” Oura attribution, independence disclaimer, and app version.
+- Opens a focused native window containing only the Ring Stats mark, the creator credit “Digitaltableteur,” Oura attribution, independence disclaimer, and app version.
 - Contains no appearance, OAuth, reauthorization, connection-status, or quit controls.
 
 ### Appearance
 - Opens as its own fixed-size native window and contains theme plus stat configuration.
-- Uses three stacked full-width selection rows with persistent descriptions; the choices never compete for horizontal space.
+- Related settings share a card (`settingsCard`): raised surface, 1pt Separator outline, 10pt corner, rows padded 14pt by 12pt. Cards align with the title and the tab bar. Cards belong to the windows only, never the popover.
+- Uses three stacked full-width selection rows with persistent descriptions and a 60 by 36pt picture of the theme; the choices never compete for horizontal space.
 - The theme rows are one keyboard stop, like a macOS radio group: Tab reaches the group whatever the system Keyboard navigation setting, the arrow keys change the theme, and keyboard focus draws a 2pt Signal Blue ring 3pt outside the card with a 12pt corner. Each row is still its own VoiceOver button with a Selected state.
 - A stepped Text size slider sits below the theme choices, running from a small "Aa" to a large "Aa" as in macOS. Its four steps are Standard, Large, Extra Large, and Largest (200%), and VoiceOver reads the step name. The two "Aa" labels show fixed sizes and do not scale.
 - Open at login sits last on the Look tab and again on setup's Connected step, off until the user turns it on. It shows what macOS reports. When macOS has it turned off or refuses the change, the caption says where to allow it in Alert Text; two caption lines are always reserved, so the window keeps its height.
@@ -217,11 +218,11 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 ### Connection
 - Opens independently from the disconnected Connect action and from both menu surfaces in every configured state, at a fixed 460×440pt.
 - Appearance is three tabs, Look, Notifications, and Stats, so the window fits a 13-inch display at every text size; stacked, it outgrew one. Each tab is as tall as its own content and the window resizes to the tab, keeping its top edge in place; it reopens on the last tab used. The tab bar is drawn by the app, one keyboard stop that the arrow keys move, with the open tab filled in Signal Blue.
-- Appearance groups the notification switches under one heading, each with a one-line caption and, when on, its own control beside the switch: the low-battery level, the quiet hours. Every notification carries at most one number about the battery and never a score.
+- Appearance groups the notification switches in one card, each with a one-line caption and, when on, its own control beside the switch: the low-battery level, the quiet hours. Every notification carries at most one number about the battery and never a score.
 - The popover resizes by dragging its edge and settles on a width that shows whole tiles: four at the narrowest, seven at the widest. Tile ages tick while the popover is open. A stat that failed with nothing to show reads "Retry", and the tile itself is the control.
 - First-run setup is two steps with a step indicator: create the Oura application (with why it is needed, the redirect URI to paste with a Copy button that confirms visibly and to VoiceOver, and the membership requirement), and enter credentials (with a link back to the portal and “Stored only in this Mac’s Keychain”). While the browser flow runs, the window says so and offers Cancel; after 20 seconds it adds the one likely cause of a browser-side error, a redirect URI that does not match.
 - A new connection ends on “Connected securely”; **Show My Stats** closes the window and opens the popover.
-- Once configured, Connection shows status, Reauthorize Permissions, and **Disconnect & Delete Local Data**.
+- Once configured, Connection shows two cards: status with Reauthorize Permissions (the primary style while authorization is missing), and **Disconnect & Delete Local Data** with what it does.
 
 ### Diagnostics
 - A fixed 560×520pt window reachable from both menus.
