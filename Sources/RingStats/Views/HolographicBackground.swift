@@ -109,7 +109,7 @@ enum HolographicMotion {
 /// Shows the distorter's current frame. The frame is a GPU surface handed
 /// straight to the layer: as a SwiftUI image it was read back to the CPU,
 /// color converted there, and uploaded again for every pointer move.
-private struct PinchedFoil: NSViewRepresentable {
+struct PinchedFoil: NSViewRepresentable {
     let distorter: HolographicDistorter
 
     func makeNSView(context: Context) -> NSView {

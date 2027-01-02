@@ -168,6 +168,7 @@ struct ConnectionSettingsView: View {
                 Label("Open \(model.descriptor.displayName) developer portal", systemImage: "arrow.up.right.square")
                     .expandedHitArea(vertical: 4)
             }
+            .readsAsButton()
             .foregroundStyle(Palette.signalBlue)
             .keyboardActivatable(cornerRadius: 4) { openURL(developerPortal) }
             Text("Give it any name and website, and paste this as its redirect URI:")
@@ -222,6 +223,7 @@ struct ConnectionSettingsView: View {
                 Label("Open \(model.descriptor.displayName) developer portal", systemImage: "arrow.up.right.square")
                     .expandedHitArea(vertical: 4)
             }
+            .readsAsButton()
             .foregroundStyle(Palette.signalBlue)
             .keyboardActivatable(cornerRadius: 4) { openURL(developerPortal) }
             // Labels beside the fields: a placeholder disappears as soon as
@@ -348,6 +350,7 @@ struct ConnectionSettingsView: View {
                 Label("A week in, tell us whether you still use it", systemImage: "bubble.left")
                     .expandedHitArea()
             }
+            .readsAsButton()
             .scaledFont(.caption)
             .foregroundStyle(Palette.signalBlue)
             .keyboardActivatable(cornerRadius: 4) { openURL(Self.checkInDiscussion) }

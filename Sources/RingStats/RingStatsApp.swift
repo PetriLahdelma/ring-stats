@@ -565,6 +565,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let hostingController = NSHostingController(
             rootView: ScrollView(.vertical) { content.followsTextSizePreference() }
                 .scrollBounceBehavior(.basedOnSize)
+                // VoiceOver stops on the scroll view before its content.
+                .accessibilityLabel(title)
         )
         let size = WindowSizing.clamped(measured, visibleFrame: NSScreen.main?.visibleFrame)
         let window = EscapeClosingWindow(
