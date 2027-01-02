@@ -69,6 +69,8 @@ versioned GitHub releases and annotated tags for new releases.
 - "Refreshing…" is no longer too faint to read, and only the word "Retry" is
   underlined in the status line.
 - The popover has a visible edge in Dark Mode.
+- With a mouse connected, a popover with more stats than fit no longer loses
+  its arrow or gains an empty band under the stats.
 - Pressing the menu-bar icon with VoiceOver's keys could open the menu
   instead of the popover.
 - The text size slider had no name in VoiceOver, and the refresh status lost

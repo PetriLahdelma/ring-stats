@@ -489,7 +489,9 @@ struct MenuPopoverView: View {
                     // Centers a strip too short to fill the popover.
                     .frame(minWidth: stripViewportWidth)
                 }
-                .scrollIndicators(.hidden)
+                // `.hidden` still makes room for a scroll bar when a mouse is
+                // connected. That pushed the popover's arrow out of its panel.
+                .scrollIndicators(.never)
                 // VoiceOver stops on the strip before the stats inside it.
                 .accessibilityLabel("Stats")
                 .coordinateSpace(name: MetricStripLayout.viewportSpaceName)

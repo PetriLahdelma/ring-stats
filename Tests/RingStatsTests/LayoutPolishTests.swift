@@ -82,3 +82,26 @@ import Testing
         #expect(worst >= 4.5, "\(width)x\(height): \(worst):1")
     }
 }
+
+/// The panel is sized before the popover settles. A strip that overflows
+/// must not grow afterwards, which cut the arrow off when a mouse was
+/// connected, as GitHub's Macs behave.
+@Test(arguments: [PopoverLayout.minimumWidth, PopoverLayout.defaultWidth])
+@MainActor func thePopoverKeepsItsMeasuredHeight(width: CGFloat) async throws {
+    let fixture = try await GalleryFixture(state: .connected, theme: .ringStats)
+    defer { fixture.release() }
+    let hosting = NSHostingView(rootView: MenuPopoverShell(geometry: PopoverGeometryModel()) {
+        MenuPopoverView(showConnection: {}).environmentObject(fixture.model)
+    }
+    .defaultAppStorage(fixture.defaults)
+    .frame(width: width))
+    let measured = hosting.fittingSize.height
+    hosting.frame = CGRect(x: 0, y: 0, width: width, height: measured)
+    let window = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = hosting
+    defer { window.close() }
+    hosting.layoutSubtreeIfNeeded()
+    for _ in 0..<5 { _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02)) }
+    #expect(hosting.fittingSize.height == measured)
+}
