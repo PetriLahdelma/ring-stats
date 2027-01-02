@@ -1,0 +1,47 @@
+name: VoiceOver
+
+# Drives the built app with the Mac's real VoiceOver and keeps a
+# transcript of what it says. Advisory, and separate from CI.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/voiceover.yml
+      - Tests/VoiceOver/**
+      - Sources/RingStats/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voiceover-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  voiceover:
+    name: VoiceOver transcript (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Build the app
+        run: BUILD_ARCHS=arm64 scripts/build_app.sh
+
+      - name: Install Guidepup
+        working-directory: Tests/VoiceOver
+        run: |
+          npm ci --ignore-scripts
+          npx guidepup install voiceover
+          npx guidepup setup --ci
+
+      - name: Listen to the app
+        run: node Tests/VoiceOver/voiceover.js "dist/Ring Stats.app" .build/voiceover
+
+      - name: Upload the transcript
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ring-stats-voiceover-${{ github.sha }}
+          path: .build/voiceover
