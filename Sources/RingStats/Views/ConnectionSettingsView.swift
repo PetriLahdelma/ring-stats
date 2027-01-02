@@ -51,6 +51,9 @@ struct ConnectionSettingsView: View {
     @State private var browserHintVisible = false
     @State private var showingDisconnectConfirmation = false
     @FocusState private var focusedField: CredentialField?
+    /// Moves VoiceOver to the new step's title; the button that led there is
+    /// gone. The credentials step moves focus to its first field instead.
+    @AccessibilityFocusState private var titleFocused: Bool
     /// False lets the content take its own height, so a test can check that
     /// it fits the window.
     var pinsHeight = true
@@ -84,6 +87,7 @@ struct ConnectionSettingsView: View {
         }
         .padding(24)
         .scaledFont(.body)
+        .scaledControls()
         .frame(
             width: (Self.windowWidth * textScale).rounded(),
             height: pinsHeight ? (Self.windowHeight * textScale).rounded() : nil,
@@ -96,11 +100,21 @@ struct ConnectionSettingsView: View {
             isPresented: $showingDisconnectConfirmation
         ) {
             Button("Disconnect & Delete", role: .destructive) {
-                Task { await model.disconnect() }
+                Task {
+                    await model.disconnect()
+                    ConnectionAnnouncement.post(ConnectionAnnouncement.afterDisconnecting(
+                        error: model.errorMessage,
+                        provider: model.descriptor.displayName
+                    ))
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Ring Stats will revoke the current \(model.descriptor.displayName) token and remove the saved OAuth token, Client ID, and Client Secret from macOS Keychain.")
+        }
+        .onChange(of: step) { _, step in
+            guard step == .createApplication || step == .connected else { return }
+            Task { titleFocused = true }
         }
         .onChange(of: model.connected) { _, connected in
             // The Keychain holds them now. The window is reused, so fields left
@@ -147,11 +161,13 @@ struct ConnectionSettingsView: View {
     private var createApplicationStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Create your \(model.descriptor.displayName) application")
-                .scaledFont(.title)
+                .windowTitle()
+                .accessibilityFocused($titleFocused)
             Text("\(model.descriptor.displayName) gives personal API access through a developer application that you own. Ring Stats has no server of its own, so it connects with your application instead of a shared one. Free, about two minutes.")
                 .fixedSize(horizontal: false, vertical: true)
             Link(destination: developerPortal) {
                 Label("Open \(model.descriptor.displayName) developer portal", systemImage: "arrow.up.right.square")
+                    .expandedHitArea(vertical: 4)
             }
             .foregroundStyle(Palette.signalBlue)
             .keyboardActivatable(cornerRadius: 4) { openURL(developerPortal) }
@@ -190,6 +206,7 @@ struct ConnectionSettingsView: View {
                 copyCallbackURL()
             } label: {
                 Label(callbackCopied ? "Copied" : "Copy", systemImage: callbackCopied ? "checkmark" : "doc.on.doc")
+                    .scaledFont(.body)
             }
             .keyboardActivatable { copyCallbackURL() }
             .accessibilityLabel(callbackCopied ? "Copied callback URL" : "Copy callback URL")
@@ -199,20 +216,34 @@ struct ConnectionSettingsView: View {
     private var enterCredentialsStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Enter your credentials")
-                .scaledFont(.title)
+                .windowTitle()
             Text("Open your application in the \(model.descriptor.displayName) portal and copy its Client ID and Client Secret here.")
                 .fixedSize(horizontal: false, vertical: true)
             Link(destination: developerPortal) {
                 Label("Open \(model.descriptor.displayName) developer portal", systemImage: "arrow.up.right.square")
+                    .expandedHitArea(vertical: 4)
             }
             .foregroundStyle(Palette.signalBlue)
             .keyboardActivatable(cornerRadius: 4) { openURL(developerPortal) }
-            TextField("Client ID", text: $clientID)
-                .focused($focusedField, equals: .clientID)
-                .disabled(model.state == .authorizing)
-            SecureField("Client Secret", text: $clientSecret)
-                .focused($focusedField, equals: .clientSecret)
-                .disabled(model.state == .authorizing)
+            // Labels beside the fields: a placeholder disappears as soon as
+            // something is typed. The fields carry the same names, so
+            // VoiceOver skips the visible ones.
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 14) {
+                GridRow {
+                    Text("Client ID").accessibilityHidden(true)
+                    TextField("Client ID", text: $clientID, prompt: Text(verbatim: ""))
+                        .focused($focusedField, equals: .clientID)
+                        .disabled(model.state == .authorizing)
+                        .accessibilityLabel("Client ID")
+                }
+                GridRow {
+                    Text("Client Secret").accessibilityHidden(true)
+                    SecureField("Client Secret", text: $clientSecret, prompt: Text(verbatim: ""))
+                        .focused($focusedField, equals: .clientSecret)
+                        .disabled(model.state == .authorizing)
+                        .accessibilityLabel("Client Secret")
+                }
+            }
             Label {
                 Text("Stored only in this Mac’s Keychain and sent only to \(model.descriptor.displayName). Disconnecting deletes them.")
                     .fixedSize(horizontal: false, vertical: true)
@@ -229,7 +260,7 @@ struct ConnectionSettingsView: View {
                 }
                 .accessibilityElement(children: .combine)
                 if browserHintVisible {
-                    Text("Seeing an error in the browser? The usual cause is a redirect URI that does not match the one in step 1 exactly. Cancel, check it in the \(model.descriptor.displayName) portal, and try again.")
+                    Text(browserHint)
                         .scaledFont(.caption)
                         .foregroundStyle(Palette.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
@@ -255,20 +286,10 @@ struct ConnectionSettingsView: View {
                         .keyboardActivatable { step = .createApplication }
                 }
                 Spacer()
-                Button(model.state == .authorizing ? "Connecting…" : "Connect in Browser") {
-                    Task {
-                        await model.connect(
-                            clientID: clientID,
-                            clientSecret: clientSecret,
-                            metrics: RequestedMetrics.current
-                        )
-                    }
-                }
+                Button(model.state == .authorizing ? "Connecting…" : "Connect in Browser", action: connect)
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.primaryAction)
-                .keyboardActivatable {
-                    Task { await model.connect(clientID: clientID, clientSecret: clientSecret, metrics: RequestedMetrics.current) }
-                }
+                .keyboardActivatable(action: connect)
                 .disabled(model.loading || clientID.isEmpty || clientSecret.isEmpty)
             }
         }
@@ -277,8 +298,27 @@ struct ConnectionSettingsView: View {
             browserHintVisible = false
             guard model.state == .authorizing else { return }
             try? await Task.sleep(for: .seconds(Self.browserHintDelay))
-            if !Task.isCancelled { browserHintVisible = true }
+            guard !Task.isCancelled else { return }
+            browserHintVisible = true
+            ConnectionAnnouncement.post(browserHint)
         }
+    }
+
+    private var browserHint: String {
+        "Seeing an error in the browser? The usual cause is a redirect URI that does not match the one in step 1 exactly. Cancel, check it in the \(model.descriptor.displayName) portal, and try again."
+    }
+
+    /// Success is announced with the step change; only a failure needs words
+    /// here.
+    private func connect() {
+        Task {
+            await model.connect(clientID: clientID, clientSecret: clientSecret, metrics: RequestedMetrics.current)
+            ConnectionAnnouncement.post(model.errorMessage)
+        }
+    }
+
+    private func reauthorize() {
+        Task { await model.reauthorizeAndAnnounce(metrics: RequestedMetrics.current) }
     }
 
     /// How long the browser may stay open before the hint about browser-side
@@ -292,7 +332,8 @@ struct ConnectionSettingsView: View {
                 .foregroundStyle(Palette.signalBlue)
                 .accessibilityHidden(true)
             Text("Connected securely")
-                .scaledFont(.title)
+                .windowTitle()
+                .accessibilityFocused($titleFocused)
             Text("Ring Stats can now read the stats you chose. Today’s scores appear once your ring has synced with the \(model.descriptor.displayName) app, usually after you wake up.")
                 .fixedSize(horizontal: false, vertical: true)
             Text("Your credentials and tokens stay in this Mac’s Keychain, and health data stays in memory only.")
@@ -306,6 +347,7 @@ struct ConnectionSettingsView: View {
             // of whether it earns its place.
             Link(destination: Self.checkInDiscussion) {
                 Label("A week in, tell us whether you still use it", systemImage: "bubble.left")
+                    .expandedHitArea()
             }
             .scaledFont(.caption)
             .foregroundStyle(Palette.signalBlue)
@@ -343,7 +385,7 @@ struct ConnectionSettingsView: View {
     private var management: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("\(model.descriptor.displayName) Connection")
-                .scaledFont(.title)
+                .windowTitle()
             Label(
                 model.connected ? "\(model.descriptor.displayName) account connected" : "\(model.descriptor.displayName) authorization required",
                 systemImage: model.connected ? "checkmark.circle" : "exclamationmark.circle"
@@ -356,10 +398,10 @@ struct ConnectionSettingsView: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button(model.isAuthorizing ? "Reauthorizing…" : "Reauthorize Permissions") {
-                Task { await model.reauthorize(metrics: RequestedMetrics.current) }
+            Button(action: reauthorize) {
+                Text(model.isAuthorizing ? "Reauthorizing…" : "Reauthorize Permissions").scaledFont(.body)
             }
-            .keyboardActivatable { Task { await model.reauthorize(metrics: RequestedMetrics.current) } }
+                .keyboardActivatable(action: reauthorize)
             .disabled(model.loading)
 
             Divider()
@@ -370,8 +412,10 @@ struct ConnectionSettingsView: View {
                     .scaledFont(.caption)
                     .foregroundStyle(Palette.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Disconnect & Delete Local Data", role: .destructive) {
+                Button(role: .destructive) {
                     showingDisconnectConfirmation = true
+                } label: {
+                    Text("Disconnect & Delete Local Data").scaledFont(.body)
                 }
                 .keyboardActivatable { showingDisconnectConfirmation = true }
                 .disabled(model.loading)
@@ -400,5 +444,6 @@ private struct StepIndicator: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(current) of \(total)")
+        .accessibilityAddTraits(.isStaticText)
     }
 }

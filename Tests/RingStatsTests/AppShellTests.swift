@@ -87,6 +87,10 @@ struct AppShellTests {
         #expect(StatusItemClickAction.action(for: .leftMouseUp, modifiers: []) == .togglePopover)
         #expect(StatusItemClickAction.action(for: .rightMouseUp, modifiers: []) == .showMenu)
         #expect(StatusItemClickAction.action(for: .leftMouseUp, modifiers: .control) == .showMenu)
+        // VoiceOver presses the item with Control and Option held, and not
+        // through a mouse event.
+        #expect(StatusItemClickAction.action(for: .keyDown, modifiers: [.control, .option]) == .togglePopover)
+        #expect(StatusItemClickAction.action(for: nil, modifiers: []) == .togglePopover)
     }
 
     // MARK: Popover lifecycle
@@ -281,8 +285,8 @@ struct AppShellTests {
             ("Appearance", connected.appearanceWindowController, 4),
             // GitHub, Privacy, Releases.
             ("About", connected.aboutWindowController, 3),
-            // Refresh Report, Copy, Save.
-            ("Diagnostics", connected.diagnosticsWindowController, 3),
+            // The report, Refresh Report, Copy, Save.
+            ("Diagnostics", connected.diagnosticsWindowController, 4),
             // Reauthorize Permissions, Disconnect & Delete Local Data.
             ("Connection", connected.connectionWindowController, 2),
         ]

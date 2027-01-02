@@ -14,6 +14,8 @@ struct KeyboardReachable: ViewModifier {
     let cornerRadius: CGFloat
     let outset: CGFloat
     let keys: Set<KeyEquivalent>
+    /// Told when keyboard focus arrives and leaves; a click does not count.
+    var onKeyboardFocus: (Bool) -> Void = { _ in }
     let handle: (KeyPress) -> KeyPress.Result
 
     @Environment(\.isEnabled) private var isEnabled
@@ -38,6 +40,7 @@ struct KeyboardReachable: ViewModifier {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
                 .onChange(of: focused) { _, focused in
                     ringVisible = focused && !MenuPopoverView.focusCameFromPointer(NSApp.currentEvent?.type)
+                    onKeyboardFocus(ringVisible)
                     if focused { KeyboardFocusLog.record(stopID, frame: frame) }
                 }
                 .onKeyPress(keys: keys) { press in
@@ -56,9 +59,16 @@ extension View {
         theme: AppTheme = .ringStats,
         cornerRadius: CGFloat = 6,
         outset: CGFloat = 3,
+        onKeyboardFocus: @escaping (Bool) -> Void = { _ in },
         action: @escaping () -> Void
     ) -> some View {
-        modifier(KeyboardReachable(theme: theme, cornerRadius: cornerRadius, outset: outset, keys: [.space]) { _ in
+        modifier(KeyboardReachable(
+            theme: theme,
+            cornerRadius: cornerRadius,
+            outset: outset,
+            keys: [.space],
+            onKeyboardFocus: onKeyboardFocus
+        ) { _ in
             action()
             return .handled
         })

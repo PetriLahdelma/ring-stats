@@ -26,9 +26,9 @@ struct TextSizeSliderTests {
     @Test func hasOneTickPerSizeAndSnapsToThem() throws {
         let slider = try hostedSlider(Box())
         #expect(slider.numberOfTickMarks == TextSizePreference.allCases.count)
-        #expect(TextSizePreference.allCases.count == 3)
+        #expect(TextSizePreference.allCases.count == 4)
         #expect(slider.allowsTickMarkValuesOnly)
-        #expect(slider.minValue == 0 && slider.maxValue == 2)
+        #expect(slider.minValue == 0 && slider.maxValue == 3)
     }
 
     @Test func reportsOnlyWhenReleased() throws {
@@ -53,5 +53,8 @@ struct TextSizeSliderTests {
         #expect(slider.doubleValue == 1)
         #expect(slider.accessibilityValueDescription() == "Large")
         #expect(slider.accessibilityLabel() == "Text size")
+        // The cell is the element VoiceOver is given.
+        #expect(slider.cell?.accessibilityLabel() == "Text size")
+        #expect(slider.cell?.accessibilityValueDescription() == "Large")
     }
 }

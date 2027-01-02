@@ -39,6 +39,7 @@ struct MetricTileAnatomy: Equatable, Sendable {
 
 struct MetricGauge: View {
     @Environment(\.popoverIsPresented) private var isPresented
+    @Environment(\.colorSchemeContrast) private var contrast
     let metric: Metric
     let reading: MetricReading?
     let pending: Bool
@@ -52,6 +53,10 @@ struct MetricGauge: View {
     }
 
     private var displayValue: String { reading?.value ?? "—" }
+
+    /// How far a stale value fades. At 62% the Signal Blue arc measured
+    /// 2.93:1; at 70% it is 3.47:1. The word "Stale" carries the meaning.
+    static let staleOpacity = 0.7
 
     private var isStale: Bool { reading?.availability == .stale }
 
@@ -123,20 +128,28 @@ struct MetricGauge: View {
     ) -> String {
         if pending { return "\(metric.title) updating" }
         guard let reading else { return "\(metric.title), no data" }
+        guard reading.hasValue || reading.availability == .unavailable else {
+            // The dash on the tile stands for nothing; say only why.
+            return "\(metric.title), \(reading.detail ?? "no data")"
+        }
         if reading.availability == .unavailable {
             return "\(metric.title), unavailable. Retry."
         }
-        let detail = reading.detail.map { ", \($0)" } ?? ""
+        let value = SpokenText.value(reading.value, of: metric)
+        // "58 bpm" is one quantity, not a value and a comment on it.
+        let detail = reading.detail.map { metric == .heartRate ? " \($0)" : ", \($0)" } ?? ""
         if reading.availability == .stale {
             let since = reading.lastFetchedAt.map {
-                " from \(PopoverTimestampText.relativeAge(since: $0, now: now))"
+                " from \(SpokenText.age(since: $0, now: now))"
             } ?? ""
-            return "\(metric.title), \(reading.value)\(detail). Not updated; showing the last known value\(since)."
+            return "\(metric.title), \(value)\(detail). Not updated; showing the last known value\(since)."
         }
         if let earlier = earlierDayLabel(sourceDay: reading.sourceDay, now: now) {
-            return "\(metric.title), \(reading.value)\(detail), from \(earlier)"
+            return "\(metric.title), \(value)\(detail), from \(earlier)"
         }
-        return "\(metric.title), \(reading.value)\(detail)"
+        // The tile shows a sample's age ("7m ago"), so VoiceOver says it too.
+        let age = reading.observedAt.map { ", \(SpokenText.age(since: $0, now: now))" } ?? ""
+        return "\(metric.title), \(value)\(detail)\(age)"
     }
 
     /// A value on the shared tile baseline. The hidden reference sets the
@@ -188,7 +201,7 @@ struct MetricGauge: View {
                         .foregroundStyle(theme.primaryContent)
                 }
             }
-            .opacity(isStale ? 0.62 : 1)
+            .opacity(isStale && contrast != .increased ? Self.staleOpacity : 1)
             .frame(width: anatomy.visualSize, height: anatomy.visualSize)
             .accessibilityHidden(true)
             VStack(spacing: anatomy.titleDetailSpacing) {
@@ -273,6 +286,10 @@ struct BatteryRow: View {
         return battery.level.map { "Battery \($0)%" } ?? "Battery —"
     }
 
+    private var spokenBatteryStatus: String {
+        battery != nil && battery?.level == nil ? "Battery level unknown" : batteryStatus
+    }
+
     /// The visible text beside the level. Not charging is the usual state, so
     /// it shows nothing; the bolt in the icon and this text mark the exception.
     private var chargingStatus: String? {
@@ -292,9 +309,9 @@ struct BatteryRow: View {
 
     /// VoiceOver cannot see the bolt, so it always hears the charging state.
     var accessibilityDescription: String {
-        var parts = [batteryStatus, chargingStatus ?? "Not charging"]
+        var parts = [spokenBatteryStatus, chargingStatus ?? "Not charging"]
         if stale {
-            parts.append(staleText(now: Date()))
+            parts.append(staleSince.map { "not updated, last read \(SpokenText.age(since: $0, now: Date()))" } ?? "not updated")
         }
         return parts.joined(separator: ", ")
     }
@@ -306,7 +323,7 @@ struct BatteryRow: View {
                 .foregroundStyle(theme.primaryContent)
             if showsCharging, let chargingStatus {
                 Text(chargingStatus)
-                    .foregroundStyle(theme.primaryContent.opacity(AppTheme.increasesContrast ? 1 : 0.68))
+                    .foregroundStyle(theme.chargingContent)
             }
             if showsTrailing, stale {
                 TimelineView(.animation(minimumInterval: 30, paused: !isPresented)) { context in
@@ -337,6 +354,7 @@ struct BatteryRow: View {
         .scaledFont(size: 12, weight: .medium)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityDescription)
+        .accessibilityAddTraits(.isStaticText)
     }
 }
 

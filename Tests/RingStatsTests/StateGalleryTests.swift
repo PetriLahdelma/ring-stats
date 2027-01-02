@@ -50,7 +50,10 @@ struct StateGalleryTests {
     @Test func everyTextSizeRendersWithinBounds() async throws {
         let gallery = try GalleryWriter(subdirectory: "text-size")
         for textSize in TextSizePreference.allCases {
-            for state in [GalleryState.connected, .example, .partialFailure, .resilienceAndLowBattery] {
+            for state in [
+                GalleryState.connected, .disconnected, .example, .partialFailure, .noData,
+                .permissionRequired, .charging, .resilienceAndLowBattery,
+            ] {
                 for theme in AppTheme.allCases {
                     for width in [PopoverLayout.minimumWidth, PopoverLayout.maximumWidth] {
                         let render = try await GalleryFixture(state: state, theme: theme, textSize: textSize)
@@ -93,6 +96,7 @@ struct StateGalleryTests {
                 ("appearance", AnyView(AppearanceSettingsView()), nil),
                 ("appearance-notifications", AnyView(AppearanceSettingsView(initialTab: .notifications)), nil),
                 ("appearance-stats", AnyView(AppearanceSettingsView(initialTab: .stats)), nil),
+                ("appearance-stats-selected", AnyView(AppearanceSettingsView(initialTab: .stats, initialSelection: .sleep)), nil),
                 ("about", AnyView(AboutCreditsView()), nil),
                 ("diagnostics", AnyView(DiagnosticsView().environmentObject(model)), DiagnosticsView.baseSize.height),
             ] + ConnectionStep.allCases.map { step in
@@ -548,6 +552,10 @@ struct GalleryRender {
         // run-loop passes, not a timed sleep.
         for _ in 0..<3 { _ = RunLoop.main.run(mode: .default, before: Date()) }
         hosting.layoutSubtreeIfNeeded()
+        // A selected list row is drawn as it is while its list has focus,
+        // which an offscreen window never does.
+        Self.emphasizeSelectedRows(in: hosting)
+        for _ in 0..<2 { _ = RunLoop.main.run(mode: .default, before: Date()) }
 
         let scale: CGFloat = 2
         guard let bitmap = NSBitmapImageRep(
@@ -572,6 +580,11 @@ struct GalleryRender {
         self.size = size
         self.png = png
         self.hasVisibleContent = Self.countOpaquePixels(bitmap) > Int(size.width * size.height * 0.2)
+    }
+
+    private static func emphasizeSelectedRows(in view: NSView) {
+        if let row = view as? NSTableRowView, row.isSelected { row.isEmphasized = true }
+        view.subviews.forEach(emphasizeSelectedRows)
     }
 
     private static func countOpaquePixels(_ bitmap: NSBitmapImageRep) -> Int {
