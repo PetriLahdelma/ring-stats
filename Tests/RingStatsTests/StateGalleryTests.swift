@@ -508,7 +508,9 @@ struct GalleryFixture {
             while Date() < until { _ = RunLoop.main.run(mode: .default, before: until) }
             hosting.layoutSubtreeIfNeeded()
         }
-        settle(0.2)
+        // Start after "Updated just now" has faded, or it would vanish partway
+        // through the loop and pop back at its start.
+        settle(PopoverTimestampText.confirmationDuration + 1)
         var frames: [Data] = []
         for point in path {
             hosting.rootView = shell(point)
