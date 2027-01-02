@@ -57,15 +57,10 @@ struct ConnectionSettingsView: View {
     /// False lets the content take its own height, so a test can check that
     /// it fits the window.
     var pinsHeight = true
-    @AppStorage(MetricConfiguration.storageKey) private var metricConfigurationRaw = MetricConfiguration.default.encoded
 
     private enum CredentialField {
         case clientID
         case clientSecret
-    }
-
-    private var visibleMetrics: Set<Metric> {
-        Set(MetricConfiguration.decode(metricConfigurationRaw).visibleMetrics)
     }
 
     /// - Parameter initialStep: Starts onboarding at a given step. Used for the
@@ -122,6 +117,12 @@ struct ConnectionSettingsView: View {
             Task { titleFocused = true }
         }
         .onChange(of: model.connected) { _, connected in
+            // The Keychain holds them now. The window is reused, so fields left
+            // filled would still show the secret after Disconnect & Delete.
+            if connected {
+                clientID = ""
+                clientSecret = ""
+            }
             // Only a connection made in this flow earns the confirmation step.
             if connected, step == .enterCredentials {
                 step = .connected
@@ -313,13 +314,13 @@ struct ConnectionSettingsView: View {
     /// here.
     private func connect() {
         Task {
-            await model.connect(clientID: clientID, clientSecret: clientSecret, metrics: visibleMetrics)
+            await model.connect(clientID: clientID, clientSecret: clientSecret, metrics: RequestedMetrics.current)
             ConnectionAnnouncement.post(model.errorMessage)
         }
     }
 
     private func reauthorize() {
-        Task { await model.reauthorizeAndAnnounce(metrics: visibleMetrics) }
+        Task { await model.reauthorizeAndAnnounce(metrics: RequestedMetrics.current) }
     }
 
     /// How long the browser may stay open before the hint about browser-side
@@ -401,7 +402,7 @@ struct ConnectionSettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button(action: reauthorize) {
-                Text(model.loading ? "Reauthorizing…" : "Reauthorize Permissions").scaledFont(.body)
+                Text(model.isAuthorizing ? "Reauthorizing…" : "Reauthorize Permissions").scaledFont(.body)
             }
                 .keyboardActivatable(action: reauthorize)
             .disabled(model.loading)
@@ -426,7 +427,7 @@ struct ConnectionSettingsView: View {
     }
 }
 
-/// "Step 2 of 3" with matching dots; read as one phrase by VoiceOver.
+/// "Step 1 of 2" with matching dots; read as one phrase by VoiceOver.
 private struct StepIndicator: View {
     let current: Int
     let total: Int

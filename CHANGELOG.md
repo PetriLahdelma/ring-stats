@@ -21,17 +21,47 @@ versioned GitHub releases and annotated tags for new releases.
   ID and Client Secret fields keep their labels once filled.
 - VoiceOver and Siri say "15 minutes ago" and "42 minutes" instead of "15m"
   and "42m", and VoiceOver reads the age of a heart rate.
+- When Oura denies every stat, the tiles say "Needs access" and the popover
+  mentions your Oura Membership, because Oura answers the same way when it
+  has lapsed. Before, the refresh only failed.
+- After Oura rate limits a whole refresh, opening the popover waits as long as
+  Oura asks, up to an hour. Refresh Now still asks at once.
 - The Holographic background does much less processor work while it follows
   the pointer. It looks the same.
-- The loading spinner stops when you close the popover during a refresh. It
-  used to keep drawing, unseen, until the refresh ended.
 
 ### Fixed
 
+- "Today's scores are in" respects quiet hours and comes afterwards, and no
+  longer appears for old scores after a failed refresh.
+- The low battery alert works again after a charge during quiet hours. Before,
+  the next time the ring ran low could pass without a notification.
+- "Charge before bed" estimates the drain correctly after a charge the app did
+  not see, and works when quiet hours start and end at the same time.
+- Ring Stats works on Macs set to the Buddhist, Japanese, or another
+  non-Gregorian calendar. It asked Oura for the wrong year.
+- A Keychain that could not be read when the app started is tried again,
+  instead of leaving the app disconnected until you quit it.
+- Running a Shortcut, or reauthorizing, no longer forgets the stat in the menu
+  bar when that stat is hidden in the popover.
+- Get Ring Stat says when a score is from an earlier day.
+- Setting the Mac's clock back no longer stops refreshes until the time
+  catches up.
+- The browser page after sign-in no longer says "Connected" when you declined
+  access, or before sign-in has finished.
+- Signing in again while a refresh is running can no longer be undone by it.
+- The menu and the popover no longer say that Oura is opening during an
+  ordinary refresh, and a sign-in that is cancelled no longer leaves the
+  window waiting.
+- The Client ID and Client Secret fields are cleared once you are connected.
+- Saving a diagnostics report says so when it fails.
+- The loading spinner stops when you close the popover during a refresh. It
+  used to keep drawing, unseen, until the refresh ended.
 - Pressing the menu-bar icon with VoiceOver's keys could open the menu
   instead of the popover.
 - The text size slider had no name in VoiceOver, and the refresh status lost
   the keyboard focus when it was used to retry.
+- VoiceOver called the Oura developer portal link and other links empty, and
+  gave no name to the area that holds the stats.
 - Several colors were too faint: a stale score's arc, "Charging" in the
   Landscape theme, and the selected row in the stats list. Turning on Increase
   Contrast now also applies to windows that are already open.

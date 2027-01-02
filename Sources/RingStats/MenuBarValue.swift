@@ -1,6 +1,27 @@
 import Foundation
 import RingStatsCore
 
+/// The stats the app asks the provider for: the visible ones, plus the one
+/// shown in the menu bar, which may be hidden in the popover. Refreshes,
+/// Shortcuts, and permission requests all use this one list; when they
+/// differed, a Shortcut blanked the menu bar value and reauthorizing dropped
+/// its permission.
+enum RequestedMetrics {
+    static var current: Set<Metric> {
+        let defaults = UserDefaults.standard
+        return resolve(
+            configuration: defaults.string(forKey: MetricConfiguration.storageKey),
+            menuBarValue: defaults.string(forKey: MenuBarValuePreference.storageKey)
+        )
+    }
+
+    static func resolve(configuration: String?, menuBarValue: String?) -> Set<Metric> {
+        var metrics = Set(MetricConfiguration.decode(configuration).visibleMetrics)
+        if let metric = MenuBarValuePreference.resolve(menuBarValue).metric { metrics.insert(metric) }
+        return metrics
+    }
+}
+
 /// The optional value shown beside the menu-bar icon, so a glance needs no
 /// click. Off by default: a number in the menu bar is visible to anyone
 /// looking at the screen, so showing one is the user's choice.

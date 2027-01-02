@@ -343,11 +343,21 @@ package final class CallbackClients: @unchecked Sendable {
             return
         }
         DiagnosticsLog.shared.record(.callbackAccepted)
-        Self.respond(to: client.fd, status: "200 OK", body: "Connected. You can close this window.")
+        Self.respond(to: client.fd, status: "200 OK", body: Self.page(for: url))
         finish(client)
         let onCallback = onCallback
         self.onCallback = nil
         onCallback?(url)
+    }
+
+    /// What the browser shows. At this point the provider has only approved or
+    /// refused access; the token exchange that connects the app comes next.
+    static func page(for callback: URL) -> String {
+        let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let approved = items.contains { $0.name == "code" } && !items.contains { $0.name == "error" }
+        return approved
+            ? "Access approved. Return to Ring Stats to finish connecting. You can close this window."
+            : "Access was not approved. Return to Ring Stats to try again. You can close this window."
     }
 
     /// Writes the short response without blocking. It is far smaller than a

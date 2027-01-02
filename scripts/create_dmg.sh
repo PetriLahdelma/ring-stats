@@ -27,13 +27,25 @@ trap cleanup EXIT
 /bin/ln -s /Applications "$staging_dir/Applications"
 rm -f "$DMG_PATH"
 
-/usr/bin/hdiutil create \
-  -volname "$APP_NAME" \
-  -srcfolder "$staging_dir" \
-  -format UDZO \
-  -imagekey zlib-level=9 \
-  -ov \
-  "$DMG_PATH"
+# hdiutil fails now and then with "Resource busy" while another process, such
+# as Spotlight, still holds the temporary volume. Only that is retried.
+for attempt in 1 2 3; do
+  if create_output="$(/usr/bin/hdiutil create \
+    -volname "$APP_NAME" \
+    -srcfolder "$staging_dir" \
+    -format UDZO \
+    -imagekey zlib-level=9 \
+    -ov \
+    "$DMG_PATH" 2>&1)"; then
+    echo "$create_output"
+    break
+  fi
+  echo "$create_output" >&2
+  if [[ "$create_output" != *"Resource busy"* || "$attempt" -eq 3 ]]; then
+    exit 1
+  fi
+  /bin/sleep $((attempt * 5))
+done
 
 if [[ "$DMG_CODESIGN_IDENTITY" != "-" ]]; then
   /usr/bin/codesign \
