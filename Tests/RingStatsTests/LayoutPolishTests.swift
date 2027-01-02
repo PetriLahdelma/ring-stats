@@ -102,6 +102,7 @@ import Testing
     window.contentView = hosting
     defer { window.close() }
     hosting.layoutSubtreeIfNeeded()
-    for _ in 0..<5 { _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02)) }
+    try await Task.sleep(for: .milliseconds(100))
+    hosting.layoutSubtreeIfNeeded()
     #expect(hosting.fittingSize.height == measured)
 }
