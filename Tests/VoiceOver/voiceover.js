@@ -40,11 +40,20 @@ async function walk(limit, wanted) {
   return { found: false, all };
 }
 
-/// The app's open windows, as macOS lists them for assistive technology.
-function openWindows() {
-  const script = `tell application "System Events" to get title of windows of process "RingStats"`;
-  const result = spawnSync("/usr/bin/osascript", ["-e", script], { encoding: "utf8", timeout: 15_000 });
-  return (result.stdout || result.stderr || "").trim() || "none";
+function appleScript(...lines) {
+  const script = lines.flatMap((line) => ["-e", line]);
+  const result = spawnSync("/usr/bin/osascript", script, { encoding: "utf8", timeout: 15_000 });
+  return (result.stdout || result.stderr || "").trim();
+}
+
+/// The app's open windows, as macOS lists them for assistive technology, and
+/// which app and window have the keyboard.
+function focusState() {
+  const events = 'tell application "System Events" to';
+  const windows = appleScript(`${events} get title of windows of process "RingStats"`) || "none";
+  const front = appleScript(`${events} get name of first process whose frontmost is true`);
+  const focused = appleScript(`${events} get value of attribute "AXFocusedWindow" of process "RingStats"`);
+  return `windows: ${windows}; frontmost: ${front}; focused window: ${focused}`;
 }
 
 /// Puts the pointer on the app's menu-bar icon and returns where that is.
@@ -59,6 +68,16 @@ function pointAtIcon() {
     JSON.stringify(point);`;
   const result = spawnSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8", timeout: 15_000 });
   return (result.stdout || result.stderr || "no answer").trim();
+}
+
+function click(x, y) {
+  const script = `
+    ObjC.import("CoreGraphics");
+    for (const type of [$.kCGEventMouseMoved, $.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) {
+      $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, type, { x: ${x}, y: ${y} }, 0));
+      delay(0.05);
+    }`;
+  spawnSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 15_000 });
 }
 
 const failures = [];
@@ -88,6 +107,7 @@ async function main() {
     await voiceOver.act();
     await pause(2_000);
     note("# Popover with the example");
+    note(`  ${focusState()}`);
     screenshot("2-example");
     await heard("  after VO-Space");
     const strip = await walk(4, /Stats.*scroll area/i);
@@ -102,10 +122,16 @@ async function main() {
 
   // VoiceOver's own keys include Control, which used to open the menu here.
   note("# Menu-bar icon");
-  note(`  windows: ${openWindows()}`);
+  note(`  ${focusState()}`);
   await voiceOver.press("Escape");
   await pause(1_000);
-  note(`  windows after Escape: ${openWindows()}`);
+  note(`  after Guidepup's Escape: ${focusState()}`);
+  appleScript('tell application "System Events" to key code 53');
+  await pause(1_000);
+  note(`  after a plain Escape: ${focusState()}`);
+  click(200, 500);
+  await pause(1_000);
+  note(`  after a click outside: ${focusState()}`);
   // On a runner, VoiceOver's own commands for the status menus stop at an
   // empty "Status Menus" place, so bring its cursor to the icon by pointer.
   note(`  pointer: ${pointAtIcon()}`);
@@ -118,7 +144,7 @@ async function main() {
     await voiceOver.perform(voiceOver.keyboardCommands.performDefaultActionForItem);
     await pause(1_500);
     screenshot("4-icon-pressed");
-    note(`  windows after VO-Space: ${openWindows()}`);
+    note(`  after VO-Space: ${focusState()}`);
     await heard("  after VO-Space");
     const opened = await walk(4);
     expect(/Stats.*scroll area|Example values/i.test(opened.all.join("\n")), "VO-Space on the icon opens the popover, not the menu");
