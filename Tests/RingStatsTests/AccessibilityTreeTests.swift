@@ -40,6 +40,8 @@ struct AccessibilityTreeTests {
             "Stress, 42 minutes, Normal", "Battery 76%, Not charging", "Ring Stats menu",
         ]
         #expect(names.filter(expected.contains) == expected, "\(names)")
+        let strip = try await popover(.connected).first { $0.role == "AXScrollArea" }
+        #expect(strip?.name == "Stats")
     }
 
     /// A stat is a button only when pressing it does something.
@@ -123,6 +125,7 @@ struct AccessibilityTreeTests {
             }
             // Abbreviations and symbols that read badly aloud.
             #expect(!node.name.contains("—") && !node.name.contains(" · "), "\(name): \(node.name)")
+            #expect(node.role != "AXLink", "\(name): VoiceOver calls the link \(node.name) empty")
             #expect(node.role != "AXUnknown", "\(name): no role for \(node.name)")
             #expect(node.name.range(of: #"\b\d+[mhd]\b"#, options: .regularExpression) == nil, "\(name): \(node.name)")
         }

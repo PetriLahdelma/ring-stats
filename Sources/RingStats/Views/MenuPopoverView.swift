@@ -472,6 +472,8 @@ struct MenuPopoverView: View {
                     .padding(MetricFocusRing.outset + 1)
                 }
                 .scrollIndicators(.hidden)
+                // VoiceOver stops on the strip before the stats inside it.
+                .accessibilityLabel("Stats")
                 .coordinateSpace(name: MetricStripLayout.viewportSpaceName)
                 .onGeometryChange(for: CGFloat.self) { geometry in
                     geometry.size.width
