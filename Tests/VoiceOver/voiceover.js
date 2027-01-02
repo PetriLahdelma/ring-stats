@@ -2,6 +2,11 @@
 // writes down what it says. Meant for a CI runner: it takes over the screen
 // reader and the keyboard, and the app must have no saved connection.
 // Only made-up example values are ever shown.
+//
+// Not covered: pressing the menu-bar icon with VoiceOver. On a runner its
+// commands for the status menus end in an empty place, and Escape does not
+// reach the popover while Guidepup runs, though it does without VoiceOver.
+// Both stay manual checks in ACCESSIBILITY.md.
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -54,20 +59,6 @@ function focusState() {
   const front = appleScript(`${events} get name of first process whose frontmost is true`);
   const focused = appleScript(`${events} get value of attribute "AXFocusedWindow" of process "RingStats"`);
   return `windows: ${windows}; frontmost: ${front}; focused window: ${focused}`;
-}
-
-/// Puts the pointer on the app's menu-bar icon and returns where that is.
-function pointAtIcon() {
-  const script = `
-    ObjC.import("CoreGraphics");
-    const bars = Application("System Events").processes.byName("RingStats").menuBars;
-    const item = bars[bars.length - 1].menuBarItems[0];
-    const [x, y] = item.position(), [width, height] = item.size();
-    const point = { x: x + width / 2, y: y + height / 2 };
-    $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, $.kCGEventMouseMoved, point, 0));
-    JSON.stringify(point);`;
-  const result = spawnSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8", timeout: 15_000 });
-  return (result.stdout || result.stderr || "no answer").trim();
 }
 
 function click(x, y) {
@@ -145,33 +136,6 @@ async function main() {
     expect(/Readiness, \d+/.test([first, ...stats.all].join("\n")), "VoiceOver reads a score in words");
     await voiceOver.stopInteracting();
     await heard("  stop interacting");
-  }
-
-  // VoiceOver's own keys include Control, which used to open the menu here.
-  note("# Menu-bar icon");
-  note(`  ${focusState()}`);
-  click(200, 500);
-  await pause(1_000);
-  note(`  after a click outside: ${focusState()}`);
-  // On a runner, VoiceOver's own commands for the status menus stop at an
-  // empty "Status Menus" place, so bring its cursor to the icon by pointer.
-  await voiceOver.perform(voiceOver.commanderCommands.TOGGLE_VOICEOVER_CURSOR_FOLLOWS_MOUSE_ON_OR_OFF);
-  await heard("  follow the pointer");
-  note(`  pointer: ${pointAtIcon()}`);
-  await pause(1_500);
-  await voiceOver.perform(voiceOver.commanderCommands.DESCRIBE_ITEM_IN_MOUSE_POINTER);
-  screenshot("3-on-icon");
-  const onIcon = /Ring Stats/i.test(await heard("  arrived"));
-  expect(onIcon, "VoiceOver finds the menu-bar icon");
-  if (onIcon) {
-    // The real keys: Guidepup's act() presses without Control and Option.
-    await voiceOver.perform(voiceOver.keyboardCommands.performDefaultActionForItem);
-    await pause(1_500);
-    screenshot("4-icon-pressed");
-    note(`  after VO-Space: ${focusState()}`);
-    await heard("  after VO-Space");
-    const opened = await walk(4);
-    expect(/Stats.*scroll area|Example values/i.test(opened.all.join("\n")), "VO-Space on the icon opens the popover, not the menu");
   }
 }
 
