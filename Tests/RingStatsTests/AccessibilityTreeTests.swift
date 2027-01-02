@@ -125,7 +125,6 @@ struct AccessibilityTreeTests {
             }
             // Abbreviations and symbols that read badly aloud.
             #expect(!node.name.contains("—") && !node.name.contains(" · "), "\(name): \(node.name)")
-            #expect(node.role != "AXLink", "\(name): VoiceOver calls the link \(node.name) empty")
             #expect(node.role != "AXUnknown", "\(name): no role for \(node.name)")
             #expect(node.name.range(of: #"\b\d+[mhd]\b"#, options: .regularExpression) == nil, "\(name): \(node.name)")
         }

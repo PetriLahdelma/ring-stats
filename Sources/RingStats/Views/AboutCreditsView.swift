@@ -38,7 +38,6 @@ struct AboutCreditsView: View {
             HStack(spacing: 16) {
                 ForEach(Self.links, id: \.title) { link in
                     Link(destination: link.url) { Text(link.title).expandedHitArea() }
-                        .readsAsButton()
                         .keyboardActivatable(cornerRadius: 4) { openURL(link.url) }
                 }
             }

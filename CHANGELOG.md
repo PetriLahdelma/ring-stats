@@ -60,8 +60,7 @@ versioned GitHub releases and annotated tags for new releases.
   instead of the popover.
 - The text size slider had no name in VoiceOver, and the refresh status lost
   the keyboard focus when it was used to retry.
-- VoiceOver called the Oura developer portal link and other links empty, and
-  gave no name to the area that holds the stats.
+- VoiceOver gave no name to the area that holds the stats.
 - Several colors were too faint: a stale score's arc, "Charging" in the
   Landscape theme, and the selected row in the stats list. Turning on Increase
   Contrast now also applies to windows that are already open.
