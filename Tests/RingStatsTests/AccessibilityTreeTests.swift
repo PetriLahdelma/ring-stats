@@ -218,7 +218,11 @@ struct AccessibilityTreeTests {
 
     private func collect(_ element: NSObject, depth: Int, into nodes: inout [Node]) {
         guard depth < 24 else { return }
-        func text(_ key: String) -> String { (read(key, from: element) as? String) ?? "" }
+        // macOS 27 answers a menu button's title as an attributed string.
+        func text(_ key: String) -> String {
+            let words = read(key, from: element)
+            return (words as? String) ?? (words as? NSAttributedString)?.string ?? ""
+        }
         let label = text("accessibilityLabel")
         let rawValue = read("accessibilityValue", from: element).map { "\($0)" } ?? ""
         let spokenValue = text("accessibilityValueDescription")
