@@ -1,0 +1,10 @@
+{
+  "name": "ring-stats-voiceover",
+  "private": true,
+  "description": "Drives the built app with the real VoiceOver, in CI",
+  "scripts": { "test": "node voiceover.js" },
+  "dependencies": {
+    "@guidepup/guidepup": "0.40.0",
+    "@guidepup/setup": "0.29.3"
+  }
+}
