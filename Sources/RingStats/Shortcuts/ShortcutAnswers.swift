@@ -101,7 +101,7 @@ enum ShortcutAnswers {
     private static func dialog(for metric: Metric, reading: MetricReading, now: Date) -> String {
         var sentence = switch metric {
         case .heartRate: "\(metric.title) \(reading.value) bpm"
-        default: "\(metric.title) \(reading.value)" + (reading.detail.map { ", \($0)" } ?? "")
+        default: "\(metric.title) \(SpokenText.value(reading.value, of: metric))" + (reading.detail.map { ", \($0)" } ?? "")
         }
         // Before the morning sync the newest score is an earlier day's. The
         // popover labels it; a spoken answer must too.

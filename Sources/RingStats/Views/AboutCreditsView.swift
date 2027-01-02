@@ -19,7 +19,7 @@ struct AboutCreditsView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Ring Stats")
-                        .scaledFont(.title)
+                        .windowTitle()
                     Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
                         .scaledFont(.caption)
                         .foregroundStyle(Palette.secondaryInk)
@@ -43,7 +43,7 @@ struct AboutCreditsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
                 ForEach(Self.links, id: \.title) { link in
-                    Link(link.title, destination: link.url)
+                    Link(destination: link.url) { Text(link.title).expandedHitArea() }
                         .keyboardActivatable(cornerRadius: 4) { openURL(link.url) }
                 }
             }

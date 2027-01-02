@@ -9,6 +9,8 @@ struct DiagnosticsView: View {
     @EnvironmentObject private var model: AppViewModel
     @State private var report = ""
     @State private var copied = false
+    @State private var reportFocused = false
+    @State private var scroller = ReportScroller()
     @Environment(\.textScale) private var textScale
 
     static let baseSize = CGSize(width: 560, height: 520)
@@ -16,24 +18,33 @@ struct DiagnosticsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Diagnostics")
-                .scaledFont(.title)
+                .windowTitle()
             Text("Review this report before sharing it. It lists app state and recent events, and never includes health values, credentials, tokens, or account identifiers.")
                 .foregroundStyle(Palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
-            ScrollView {
-                Text(report)
-                    .scaledFont(.caption, design: .monospaced)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-            }
+            ReportTextView(
+                text: report,
+                fontSize: (ScaledTextStyle.caption.baseSize * textScale).rounded(),
+                scroller: scroller,
+                keyboardFocused: $reportFocused
+            )
             .background(Palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .accessibilityLabel("Diagnostics report")
+            .overlay {
+                if reportFocused {
+                    FocusRing(theme: .ringStats, cornerRadius: 10, outset: 3)
+                }
+            }
+            .modifier(KeyboardReachable(
+                theme: .ringStats,
+                cornerRadius: 10,
+                outset: 3,
+                keys: ReportScroller.keys
+            ) { scroller.handle($0.key) })
             HStack {
-                Button("Refresh Report", action: regenerate)
+                Button(action: regenerate) { Text("Refresh Report").scaledFont(.body) }
                     .keyboardActivatable(action: regenerate)
                 Spacer()
-                Button(copied ? "Copied" : "Copy", action: copy)
+                Button(action: copy) { Text(copied ? "Copied" : "Copy").scaledFont(.body) }
                     .keyboardActivatable(action: copy)
                 Button("Save…", action: save)
                     .keyboardActivatable(action: save)

@@ -170,7 +170,7 @@ func providerDaysAreGregorianInEveryCalendar(identifier: Calendar.Identifier) th
         )
     )
     #expect(failed.label == "Update failed · 1h ago · Retry")
-    #expect(failed.accessibility == "Update failed. Showing values from 1h ago. Retry.")
+    #expect(failed.accessibility == "Update failed. Showing values from 1 hour ago. Retry.")
     #expect(failed.tone == .alert)
     #expect(failed.isVisible)
     #expect(failed.isRetryable)
@@ -185,6 +185,8 @@ func providerDaysAreGregorianInEveryCalendar(identifier: Calendar.Identifier) th
         )
     )
     #expect(partial.label == "Some stats stale · 1m ago · Retry")
+    // Voice Control finds a control by the start of what it shows.
+    #expect(partial.accessibility.hasPrefix("Some stats stale. Updated 1 minute ago"))
     #expect(partial.tone == .alert)
     #expect(partial.isVisible)
 }
@@ -212,7 +214,7 @@ func providerDaysAreGregorianInEveryCalendar(identifier: Calendar.Identifier) th
     #expect(MetricGauge.detailText(reading: unknownAge, pending: false, now: now) == "Not updated")
     let spoken = MetricGauge.accessibilityLabel(metric: .activity, reading: stale, pending: false, now: now)
     #expect(spoken.hasPrefix("Activity, 80, Good. Not updated; showing the last known value"), "\(spoken)")
-    #expect(spoken.contains("2h"), "\(spoken)")
+    #expect(spoken.contains("2 hours ago"), "\(spoken)")
     #expect(
         MetricGauge.accessibilityLabel(metric: .activity, reading: unknownAge, pending: false, now: now)
             == "Activity, 80, Good. Not updated; showing the last known value."
@@ -666,6 +668,12 @@ func providerDaysAreGregorianInEveryCalendar(identifier: Calendar.Identifier) th
         ("holographic alert", AppTheme.holographic.alert, holographicWorstCase),
         ("ring-stats secondary, Increase Contrast", AppTheme.ringStats.secondaryContent(increasedContrast: true), canvas),
         ("landscape secondary, Increase Contrast", AppTheme.landscape.secondaryContent(increasedContrast: true), landscapeWorstCase),
+        // The charging state beside the battery level.
+        ("landscape charging", Palette.Landscape.secondary, landscapeWorstCase),
+        ("holographic charging", Palette.Holographic.secondary, holographicWorstCase),
+        ("ring-stats charging", Palette.chargingInk, canvas),
+        // The open tab in Appearance.
+        ("selected tab", Palette.Light.onSignalBlue, try components(Palette.Light.signalBlue, over: canvas)),
         ("holographic secondary, Increase Contrast", AppTheme.holographic.secondaryContent(increasedContrast: true), holographicWorstCase),
         // Window captions and control glyphs, which replaced the system
         // secondary label color (3.88:1 on the canvas).
@@ -699,6 +707,14 @@ func providerDaysAreGregorianInEveryCalendar(identifier: Calendar.Identifier) th
         ("dark alert icon", Palette.Dark.alert, darkCanvas),
         ("light arcs", Palette.Light.signalBlue, canvas),
         ("light alert icon", Palette.Light.alert, canvas),
+        // A stale tile fades its arc, icon, and value (large text, so 3:1).
+        ("stale light arc", Palette.Light.signalBlue.opacity(MetricGauge.staleOpacity), canvas),
+        ("stale dark arc", Palette.Dark.signalBlue.opacity(MetricGauge.staleOpacity), darkCanvas),
+        ("stale landscape value", Color.white.opacity(MetricGauge.staleOpacity), landscapeWorstCase),
+        ("stale holographic value", Palette.Holographic.ink.opacity(MetricGauge.staleOpacity), holographicWorstCase),
+        // Dividers and window borders under Increase Contrast.
+        ("light separator, Increase Contrast", Palette.Light.ink.opacity(0.62), canvas),
+        ("dark separator, Increase Contrast", Palette.Dark.ink.opacity(0.62), darkCanvas),
     ] {
         let ratio = contrast(try components(color, over: background), background)
         #expect(ratio >= 3, "\(name) is \(ratio):1")
@@ -712,6 +728,11 @@ func providerDaysAreGregorianInEveryCalendar(identifier: Calendar.Identifier) th
         #expect(theme.secondaryContent(increasedContrast: false) != theme.primaryContent, "\(theme)")
     }
     #expect(Palette.secondaryInk(increasedContrast: true) == Palette.ink)
+    let faded = Color.black.opacity(0.5)
+    let variants = Palette.Variants(light: faded, dark: faded, increasedLight: .black, increasedDark: .white)
+    #expect(variants.color(dark: false, increasedContrast: false) == faded)
+    #expect(variants.color(dark: false, increasedContrast: true) == .black)
+    #expect(variants.color(dark: true, increasedContrast: true) == .white)
 }
 
 /// Only keyboard focus shows the stat tile's ring; clicks and drags do not.

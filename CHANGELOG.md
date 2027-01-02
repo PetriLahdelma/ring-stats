@@ -5,6 +5,16 @@ versioned GitHub releases and annotated tags for new releases.
 
 ## Unreleased
 
+### Added
+
+- A fourth text size, Largest, at twice the standard size. Pop-up choices and
+  buttons now follow the text size too.
+- VoiceOver announces connection errors, a finished reauthorization, a
+  disconnect, refused notifications, and stats shown or hidden from the
+  keyboard. Window titles and setting groups are headings.
+- Space or Return on a stat that failed to load retries it, and the
+  Diagnostics report scrolls from the keyboard.
+
 ### Changed
 
 - The stats spread across the popover, so five stats at the default width no
@@ -16,6 +26,10 @@ versioned GitHub releases and annotated tags for new releases.
 - Appearance shows a small picture of each theme, and every tab groups its
   settings in the same cards. Connection's status page matches, and About
   shows the Ring Stats mark.
+- The open tab in Appearance is filled with the accent color, and the Client
+  ID and Client Secret fields keep their labels once filled.
+- VoiceOver and Siri say "15 minutes ago" and "42 minutes" instead of "15m"
+  and "42m", and VoiceOver reads the age of a heart rate.
 - When Oura denies every stat, the tiles say "Needs access" and the popover
   mentions your Oura Membership, because Oura answers the same way when it
   has lapsed. Before, the refresh only failed.
@@ -55,6 +69,14 @@ versioned GitHub releases and annotated tags for new releases.
 - "Refreshing…" is no longer too faint to read, and only the word "Retry" is
   underlined in the status line.
 - The popover has a visible edge in Dark Mode.
+- Pressing the menu-bar icon with VoiceOver's keys could open the menu
+  instead of the popover.
+- The text size slider had no name in VoiceOver, and the refresh status lost
+  the keyboard focus when it was used to retry.
+- VoiceOver gave no name to the area that holds the stats.
+- Several colors were too faint: a stale score's arc, "Charging" in the
+  Landscape theme, and the selected row in the stats list. Turning on Increase
+  Contrast now also applies to windows that are already open.
 
 ## 1.5.0 (2026-12-30)
 

@@ -34,6 +34,8 @@ struct ThemedActionButtonStyle: ButtonStyle {
         configuration.label
             .scaledFont(.body, weight: .medium)
             .lineLimit(1)
+            // "Enable Missing Permissions" at the Largest text size.
+            .minimumScaleFactor(0.75)
             .padding(.horizontal, 14)
             .padding(.vertical, 5)
             .frame(minHeight: 28)

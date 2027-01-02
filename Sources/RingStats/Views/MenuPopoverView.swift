@@ -153,7 +153,9 @@ struct MenuPopoverView: View {
         focusedMetric = metric
         scrollRequest = (metric, scrollRequest.id + 1)
         if let index = updated.visibleMetrics.firstIndex(of: metric) {
-            AccessibilityNotification.Announcement("\(metric.title) moved to position \(index + 1)").post()
+            AccessibilityNotification.Announcement(
+                "\(metric.title) moved to position \(index + 1) of \(updated.visibleMetrics.count)"
+            ).post()
         }
     }
 
@@ -163,7 +165,7 @@ struct MenuPopoverView: View {
         metricConfigurationRaw = updated.encoded
         if let index = updated.visibleMetrics.firstIndex(of: completed.source) {
             AccessibilityNotification.Announcement(
-                "\(completed.source.title) moved to position \(index + 1)"
+                "\(completed.source.title) moved to position \(index + 1) of \(updated.visibleMetrics.count)"
             ).post()
         }
     }
@@ -357,6 +359,19 @@ struct MenuPopoverView: View {
         .keyboardActivatable(theme: theme, action: action)
     }
 
+    /// Swapping the popover's contents moves VoiceOver off the button that
+    /// did it, so say what is shown now.
+    private func showExample(_ visible: Bool) {
+        setExample(visible)
+        AccessibilityNotification.Announcement(
+            visible ? "Showing example values, not your data" : "Example closed"
+        ).post()
+    }
+
+    private func reauthorize() {
+        Task { await model.reauthorizeAndAnnounce(metrics: RequestedMetrics.current) }
+    }
+
     private func openOptionsMenu() {
         let frame = menuButtonFrame
         // Leave the gesture or key callback before the menu's tracking loop.
@@ -369,6 +384,8 @@ struct MenuPopoverView: View {
                 if model.isShowingExample {
                     Text("Example values, not your data")
                         .scaledFont(size: 12, weight: .semibold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: PopoverLayout.captionWidth, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ScrollViewReader { scroller in
@@ -387,11 +404,11 @@ struct MenuPopoverView: View {
                                 theme: theme
                             )
                             .accessibilityValue(model.isShowingExample ? "Example" : "")
+                            .modifier(RetryTrait(offersRetry: offersRetry, retry: requestRefresh))
                             .contentShape(Rectangle())
                             // "Retry" in the tile is the action: a tap refreshes.
                             .simultaneousGesture(TapGesture().onEnded { if offersRetry { requestRefresh() } })
                             .linkCursor(offersRetry)
-                            .accessibilityHint(offersRetry ? "Refreshes the stats now" : "")
                             .overlay {
                                 if showsFocusRing {
                                     MetricFocusRing(theme: theme)
@@ -431,12 +448,26 @@ struct MenuPopoverView: View {
                             .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
                                 handleArrow(press, on: metric)
                             }
+                            .onKeyPress(keys: [.space, .return]) { _ in
+                                guard offersRetry else { return .ignored }
+                                focusRingVisible = true
+                                requestRefresh()
+                                return .handled
+                            }
+                            // One hint: a second would replace the first.
                             .accessibilityHint(
-                                "Drag, or press Option with the Left or Right Arrow key, to reorder. The same order appears in Appearance."
+                                offersRetry
+                                    ? "Refreshes the stats now"
+                                    : "Drag, or press Option with the Left or Right Arrow key, to reorder. The same order appears in Appearance."
                             )
                             .accessibilityActions {
-                                Button("Move Left") { moveMetric(metric, .left) }
-                                Button("Move Right") { moveMetric(metric, .right) }
+                                // Only the moves that are possible here.
+                                if metric != displayedMetrics.first {
+                                    Button("Move Left") { moveMetric(metric, .left) }
+                                }
+                                if metric != displayedMetrics.last {
+                                    Button("Move Right") { moveMetric(metric, .right) }
+                                }
                             }
                         }
                     }
@@ -459,6 +490,8 @@ struct MenuPopoverView: View {
                     .frame(minWidth: stripViewportWidth)
                 }
                 .scrollIndicators(.hidden)
+                // VoiceOver stops on the strip before the stats inside it.
+                .accessibilityLabel("Stats")
                 .coordinateSpace(name: MetricStripLayout.viewportSpaceName)
                 .onGeometryChange(for: CGFloat.self) { geometry in
                     geometry.size.width
@@ -490,7 +523,7 @@ struct MenuPopoverView: View {
                         .scaledFont(size: 11)
                         .foregroundStyle(theme.secondaryContent)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(width: PopoverLayout.captionWidth * textScale, alignment: .leading)
+                        .frame(width: PopoverLayout.captionWidth, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if model.isShowingExample {
@@ -498,7 +531,7 @@ struct MenuPopoverView: View {
                         Button("Connect", action: showConnection)
                             .buttonStyle(.themedAction(theme))
                             .keyboardActivatable(theme: theme, action: showConnection)
-                        textButton("Close Example") { setExample(false) }
+                        textButton("Close Example") { showExample(false) }
                         Spacer(minLength: 0)
                     }
                 }
@@ -507,13 +540,11 @@ struct MenuPopoverView: View {
                         .scaledFont(size: 11)
                         .foregroundStyle(theme.secondaryContent)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(width: PopoverLayout.captionWidth * textScale, alignment: .leading)
+                        .frame(width: PopoverLayout.captionWidth, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if hasMissingPermissions {
-                    Button {
-                        Task { await model.reauthorize(metrics: RequestedMetrics.current) }
-                    } label: {
+                    Button(action: reauthorize) {
                         Label(
                             model.isAuthorizing ? "Opening \(model.descriptor.displayName)…" : permissionActionTitle,
                             systemImage: "exclamationmark.circle"
@@ -521,9 +552,7 @@ struct MenuPopoverView: View {
                         .scaledFont(size: 12, weight: .semibold)
                     }
                     .buttonStyle(.themedAction(theme))
-                    .keyboardActivatable(theme: theme) {
-                        Task { await model.reauthorize(metrics: RequestedMetrics.current) }
-                    }
+                    .keyboardActivatable(theme: theme, action: reauthorize)
                     .disabled(model.loading)
                     .accessibilityHint("Opens \(model.descriptor.displayName) authorization to grant the missing data permission")
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -539,6 +568,7 @@ struct MenuPopoverView: View {
                             needsPermission: batteryNeedsAccess,
                             theme: theme
                         )
+                        .accessibilityValue(model.isShowingExample ? "Example" : "")
                     }
                     Spacer()
                     optionsMenu
@@ -548,17 +578,20 @@ struct MenuPopoverView: View {
                     RingStatsLogoView(size: 30, color: theme.action)
                     Text("Connect \(model.descriptor.displayName) to see today’s scores")
                         .scaledFont(size: 14, weight: .medium)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: PopoverLayout.captionWidth)
                     Text("Free, about two minutes. Uses your own \(model.descriptor.displayName) developer app, so your data goes from \(model.descriptor.displayName) to this Mac only.")
                         .scaledFont(size: 11)
                         .foregroundStyle(theme.secondaryContent)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(width: PopoverLayout.captionWidth * textScale)
+                        .frame(width: PopoverLayout.captionWidth)
                     Button("Connect", action: showConnection)
                         .buttonStyle(.themedAction(theme))
                         .keyboardActivatable(theme: theme, action: showConnection)
                     if model.state != .authorizing {
-                        textButton("See an Example") { setExample(true) }
+                        textButton("See an Example") { showExample(true) }
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 132)
@@ -575,7 +608,7 @@ struct MenuPopoverView: View {
             }
         }
         .padding(.horizontal, 24)
-        .padding(.top, 32)
+        .padding(.top, PopoverLayout.topPadding(scale: textScale))
         .padding(.bottom, 22)
         .frame(minWidth: 420, maxWidth: .infinity)
         .foregroundStyle(theme.primaryContent)
@@ -584,7 +617,7 @@ struct MenuPopoverView: View {
             if model.connected || model.snapshot.hasData {
                 RefreshStatusView(theme: theme, nothingPublished: nothingPublishedYet, requestRefresh: requestRefresh)
                     .padding(.top, 10)
-                    .padding(.trailing, 24)
+                    .padding(.horizontal, 24)
             }
         }
         .onDisappear {
@@ -595,4 +628,21 @@ struct MenuPopoverView: View {
         }
     }
 
+}
+
+/// Makes a failed stat a button for assistive technology. Other stats are
+/// text: one that says "button" and does nothing when pressed misleads.
+private struct RetryTrait: ViewModifier {
+    let offersRetry: Bool
+    let retry: () -> Void
+
+    func body(content: Content) -> some View {
+        if offersRetry {
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, retry)
+        } else {
+            content.accessibilityAddTraits(.isStaticText)
+        }
+    }
 }
