@@ -72,7 +72,7 @@ Use dark ink and white as the functional base, with signal blue and a warm separ
 
 ### Secondary
 - **Alert** (`#E05C4E`): low-battery and unavailable icons only (3.21:1 on canvas, enough for graphics).
-- **Alert Text** (`#B23A2E`): "Not updated" and failure text (5.27:1 on canvas). Landscape uses `#FFD4CC`, which keeps 4.5:1 over the brightest part of the photograph. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
+- **Alert Text** (`#B23A2E`): "Stale" and failure text (5.27:1 on canvas). Landscape uses `#FFD4CC`, which keeps 4.5:1 over the brightest part of the photograph. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ### Neutral
 - **Ink** (`#181B1F`): primary text and menu-bar template artwork.
@@ -141,7 +141,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 1. **Visual zone**, `84pt` square: score ring, or icon above value.
 2. **Value baseline**: every value sits on the baseline of a 28pt reference line, including Resilience's 18pt level, so mixed sizes align without per-metric offsets.
 3. **Title**, 12pt semibold, `12pt` below the visual zone.
-4. **Detail**, 11pt, one line: score band, source day ("From yesterday"), sample age ("bpm · 7m ago"), or state ("Not updated", "Needs access", "No data yet", "Unavailable"). Every possible detail fits the 92pt tile; a test measures them.
+4. **Detail**, 11pt, one line: score band, source day ("From yesterday"), sample age ("bpm · 7m ago"), or state ("Stale · 2h", "Needs access", "No data yet", "Unavailable"). Every possible detail fits the 92pt tile; a test measures them.
 
 ### Score Donut
 - `84pt` square with only an `8pt` Signal Blue trimmed arc; the unfilled remainder and center stay transparent over Canvas Warm.
@@ -182,7 +182,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - Not charging is the usual state and shows no text. A charging ring adds "Charging", and a ring in its charger at 100% reads "Charged". VoiceOver always hears the state, including "Not charging", because it cannot see the bolt.
 - The row shows no reading age. Oura only receives a battery reading when the ring syncs through the Oura phone app, and a ring loses only about 0.5 to 1% an hour, so the age adds noise without changing what the user does.
 - “Battery 92%” and “Charging” are separate text elements with no middle dot; the primary battery text uses full emphasis and charging state 68% ink (at least 4.5:1).
-- When the battery request fails, the last reading stays and the row adds “Not updated” in Alert Text.
+- When the battery request fails, the last reading stays and the row adds “Stale · 2h”, the reading’s age, in Alert Text.
 - When the battery permission is missing, the row reads “Needs access” and the popover offers Enable Battery Access.
 - In Landscape, the battery glyph and primary battery text are pure white.
 - In the Ring Stats theme, Alert is permitted on the battery icon only below the chosen low battery level (20% by default) or when the reading is unavailable; text follows the theme’s foreground hierarchy.
@@ -248,7 +248,7 @@ Every tile has the same zones in the same order (`MetricTileAnatomy` in code), s
 - **Do** keep enabled metrics in the user-selected order and make horizontal overflow discoverable.
 - **Do** keep donut centers and unfilled segments free of gray background fills.
 - **Do** refresh automatically when the popover appears.
-- **Do** show refresh progress, confirm success briefly, and keep old or failed states visible; retain each stat's prior value with an explicit “Not updated” after a transient failure.
+- **Do** show refresh progress, confirm success briefly, and keep old or failed states visible; retain each stat's prior value with an explicit “Stale” and its age after a transient failure.
 - **Do** identify Oura as the data provider in Credits.
 - **Do** use native macOS focus, keyboard, and VoiceOver behavior, and follow the rules in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 

@@ -28,6 +28,22 @@ import Testing
 
 /// The query dates follow the calendar's time zone, not the machine's, so
 /// a day boundary is the user's and the test is the same on every Mac.
+/// Oura's days are Gregorian whatever calendar the Mac uses. The Buddhist
+/// calendar, the default in Thailand, asked for the year 2569.
+@Test(arguments: [Calendar.Identifier.buddhist, .japanese, .islamicUmmAlQura])
+func providerDaysAreGregorianInEveryCalendar(identifier: Calendar.Identifier) throws {
+    var calendar = Calendar(identifier: identifier)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let now = try #require(ISO8601DateFormatter().date(from: "2026-09-26T12:00:00Z"))
+
+    let range = QueryDates.boundedRange(now: now, calendar: calendar)
+    #expect(range.start == "2026-09-24")
+    #expect(range.end == "2026-09-27")
+    #expect(QueryDates.dayString(for: now, calendar: calendar) == "2026-09-26")
+    #expect(MetricGauge.earlierDayLabel(sourceDay: "2026-09-26", now: now, calendar: calendar) == nil)
+    #expect(MetricGauge.earlierDayLabel(sourceDay: "2026-09-25", now: now, calendar: calendar) == "yesterday")
+}
+
 @Test func dayStringHonorsCalendarTimeZone() throws {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 7_200)!

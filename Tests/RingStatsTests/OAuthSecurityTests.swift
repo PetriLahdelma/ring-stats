@@ -31,6 +31,16 @@ struct OAuthSecurityTests {
         #expect(CallbackServer.validatedCallbackURL(from: wrongState, expectedState: "xyz") == nil)
     }
 
+    /// The browser page must not claim a connection that was declined, or
+    /// that the token exchange has yet to make.
+    @Test func callbackPageSaysWhatHappened() throws {
+        let base = OAuthLoopback.callbackURL
+        let approved = CallbackClients.page(for: try #require(URL(string: "\(base)?code=abc&state=s")))
+        let declined = CallbackClients.page(for: try #require(URL(string: "\(base)?error=access_denied&state=s")))
+        #expect(approved.hasPrefix("Access approved."))
+        #expect(declined.hasPrefix("Access was not approved."))
+    }
+
     @Test func authorizationCodeUsesOnlyDocumentedTokenEndpoint() async throws {
         let store = MemoryCredentialStore()
         try store.save(

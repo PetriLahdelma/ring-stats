@@ -132,7 +132,7 @@ struct ProviderBoundaryTests {
             checkConnectionOnInit: false
         )
         await #expect(throws: ShortcutFailure.batteryNotReported) {
-            try await ShortcutAnswers.battery(model: model, visible: [.heartRate])
+            try await ShortcutAnswers.battery(model: model, requested: [.heartRate])
         }
         #expect(await api.callCount == 0)
         #expect(DiagnosticsReport.make(model: model, log: DiagnosticsLog()).contains("Battery reading: not reported by the provider"))

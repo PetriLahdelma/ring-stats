@@ -14,8 +14,11 @@ package enum BackgroundRefreshPolicy {
     ///   - constrained: Whether the Mac is on battery power or in Low Power Mode.
     package static func shouldRefresh(lastFetchedAt: Date?, now: Date, constrained: Bool) -> Bool {
         guard constrained, let lastFetchedAt else { return true }
-        // The scheduler fires within a tolerance, so allow a little early.
-        return now.timeIntervalSince(lastFetchedAt) >= constrainedInterval * 0.9
+        let age = now.timeIntervalSince(lastFetchedAt)
+        // A time in the future means the clock was set back; waiting for it
+        // to pass could take arbitrarily long. The scheduler fires within a
+        // tolerance, so allow a little early.
+        return age < 0 || age >= constrainedInterval * 0.9
     }
 }
 
@@ -38,7 +41,11 @@ package struct LowBatteryAlert: Sendable, Equatable {
     }
 
     /// Returns the level to announce, or nil when nothing should be announced.
-    package mutating func evaluate(_ battery: BatteryReading?, isStale: Bool) -> Int? {
+    ///
+    /// - Parameter mayAnnounce: False while the alert is off or quiet hours
+    ///   hold it. Readings still count then, so a charge during the night
+    ///   re-arms the alert; a low level waits without being used up.
+    package mutating func evaluate(_ battery: BatteryReading?, isStale: Bool, mayAnnounce: Bool = true) -> Int? {
         guard let battery, !isStale, let level = battery.level else { return nil }
         // The app samples every half hour, so a full charge between samples
         // arrives as "100%, not charging"; a clearly recovered level re-arms
@@ -47,7 +54,7 @@ package struct LowBatteryAlert: Sendable, Equatable {
             isArmed = true
             return nil
         }
-        guard level < threshold, isArmed else { return nil }
+        guard level < threshold, isArmed, mayAnnounce else { return nil }
         isArmed = false
         return level
     }
@@ -94,37 +101,50 @@ package struct BedtimeNudge: Sendable, Equatable {
     /// Samples older than this no longer describe today's drain.
     package static let sampleRetention: TimeInterval = 12 * 3_600
 
+    /// A rise larger than this between two samples is a charge that happened
+    /// between them, not measurement noise.
+    package static let chargeRise = 2
+
     package private(set) var samples: [Sample] = []
     package private(set) var nudgedDay: String?
 
     package init() {}
 
     /// The projected level at the end of quiet hours when a nudge is due, or nil.
+    ///
+    /// - Parameter mayAnnounce: False while quiet hours hold notifications.
+    ///   Readings still count towards the drain rate.
     package mutating func evaluate(
         _ battery: BatteryReading?,
         isStale: Bool,
         now: Date,
         quietHours: QuietHours,
         threshold: Int,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        mayAnnounce: Bool = true
     ) -> Int? {
         guard let battery, !isStale, let level = battery.level else { return nil }
+        // Equal hours mean no quiet hours, so they describe no night either.
+        let night = quietHours.start == quietHours.end ? QuietHours.default : quietHours
         if battery.isCharging {
             samples.removeAll()
             return nil
         }
         samples.removeAll { now.timeIntervalSince($0.at) > Self.sampleRetention }
+        // Half-hourly sampling can miss a charge. Measuring across one would
+        // understate the drain and hide a ring that will not last the night.
+        if let last = samples.last, level - last.level > Self.chargeRise { samples.removeAll() }
         samples.append(Sample(level: level, at: now))
         guard let first = samples.first else { return nil }
         let span = now.timeIntervalSince(first.at)
         guard span >= Self.minimumSpan, first.level > level else { return nil }
         let drainPerHour = Double(first.level - level) / (span / 3_600)
-        guard let bedtime = Self.next(hour: quietHours.start, after: now.addingTimeInterval(-Self.window), calendar: calendar),
+        guard let bedtime = Self.next(hour: night.start, after: now.addingTimeInterval(-Self.window), calendar: calendar),
               bedtime > now, bedtime.timeIntervalSince(now) <= Self.window,
-              let wake = Self.next(hour: quietHours.end, after: bedtime, calendar: calendar)
+              let wake = Self.next(hour: night.end, after: bedtime, calendar: calendar)
         else { return nil }
         let projected = Int((Double(level) - drainPerHour * wake.timeIntervalSince(now) / 3_600).rounded())
-        guard projected < threshold else { return nil }
+        guard projected < threshold, mayAnnounce else { return nil }
         let today = QueryDates.dayString(for: now, calendar: calendar)
         guard nudgedDay != today else { return nil }
         nudgedDay = today
@@ -148,17 +168,28 @@ package struct ScoresArrival: Sendable, Equatable {
 
     package init() {}
 
-    package mutating func evaluate(_ snapshot: HealthSnapshot, now: Date, calendar: Calendar = .current) -> Bool {
+    /// - Parameter mayAnnounce: False while quiet hours hold notifications.
+    ///   The arrival is then kept for the first snapshot after them.
+    package mutating func evaluate(
+        _ snapshot: HealthSnapshot,
+        now: Date,
+        calendar: Calendar = .current,
+        mayAnnounce: Bool = true
+    ) -> Bool {
         let today = QueryDates.dayString(for: now, calendar: calendar)
-        let present = Self.dailyScores.contains { metric in
-            guard let reading = snapshot.readings[metric] else { return false }
-            return reading.availability == .available && reading.score != nil && reading.sourceDay == today
-        }
+        let daily = Self.dailyScores.compactMap { snapshot.readings[$0] }
+        // A stale score for today arrived earlier today, so it is present.
+        let present = daily.contains { $0.hasValue && $0.score != nil && $0.sourceDay == today }
         if !present {
-            if snapshot.hasData || !snapshot.readings.isEmpty { missingDay = today }
+            // Only an answer from the provider shows that today's scores are
+            // missing. A failed or denied request shows nothing, and counting
+            // it would announce old scores as new once the network is back.
+            if daily.contains(where: { $0.availability == .available || $0.availability == .noData }) {
+                missingDay = today
+            }
             return false
         }
-        guard missingDay == today, announcedDay != today else { return false }
+        guard missingDay == today, announcedDay != today, mayAnnounce else { return false }
         announcedDay = today
         return true
     }

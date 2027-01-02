@@ -44,43 +44,65 @@ package actor OAuthClient: OAuthServicing {
         self.store = store
         self.session = session
         do {
-            self.credentials = try store.load(ClientCredentials.self, account: "client-credentials")
-            if let stored = try store.load(
-                StoredOAuthAuthorization.self,
-                account: "oauth-authorization"
-            ) {
-                self.authorization = stored
-                // The atomic item is authoritative, including when it is an
-                // empty tombstone. Retry removal of legacy aliases without ever
-                // importing them over this state.
-                try? store.delete(account: "oauth-token")
-                try? store.delete(account: "pending-revocation-access-token")
-            } else {
-                let migrated = StoredOAuthAuthorization(
-                    token: try store.load(OAuthToken.self, account: "oauth-token"),
-                    pendingRevocationAccessTokens: try store.load(
-                        Set<String>.self,
-                        account: "pending-revocation-access-token"
-                    ) ?? []
-                )
-                self.authorization = migrated
-                if migrated.token != nil || !migrated.pendingRevocationAccessTokens.isEmpty {
-                    try store.save(migrated, account: "oauth-authorization")
-                    try? store.delete(account: "oauth-token")
-                    try? store.delete(account: "pending-revocation-access-token")
-                }
-            }
-            self.loadError = nil
+            (credentials, authorization) = try Self.load(from: store)
+            loadError = nil
         } catch {
-            self.authorization = .empty
-            self.credentials = nil
-            self.loadError = .credentialStore(
-                "Saved credentials could not be read securely. \(error.localizedDescription)"
-            )
+            authorization = .empty
+            credentials = nil
+            loadError = Self.unreadable(error)
         }
     }
 
-    package var startupError: RingStatsError? { loadError }
+    private static func load(
+        from store: any CredentialStoring
+    ) throws -> (ClientCredentials?, StoredOAuthAuthorization) {
+        let credentials = try store.load(ClientCredentials.self, account: "client-credentials")
+        if let stored = try store.load(StoredOAuthAuthorization.self, account: "oauth-authorization") {
+            // The atomic item is authoritative, including when it is an
+            // empty tombstone. Retry removal of legacy aliases without ever
+            // importing them over this state.
+            try? store.delete(account: "oauth-token")
+            try? store.delete(account: "pending-revocation-access-token")
+            return (credentials, stored)
+        }
+        let migrated = StoredOAuthAuthorization(
+            token: try store.load(OAuthToken.self, account: "oauth-token"),
+            pendingRevocationAccessTokens: try store.load(
+                Set<String>.self,
+                account: "pending-revocation-access-token"
+            ) ?? []
+        )
+        if migrated.token != nil || !migrated.pendingRevocationAccessTokens.isEmpty {
+            try store.save(migrated, account: "oauth-authorization")
+            try? store.delete(account: "oauth-token")
+            try? store.delete(account: "pending-revocation-access-token")
+        }
+        return (credentials, migrated)
+    }
+
+    private static func unreadable(_ error: any Error) -> RingStatsError {
+        .credentialStore("Saved credentials could not be read securely. \(error.localizedDescription)")
+    }
+
+    /// Reads the saved credentials again after a failed read. The Keychain can
+    /// be unavailable for a moment, for example while the Mac is locked just
+    /// after login; without this, one failed read at launch left the app
+    /// disconnected until it was quit, and offered only Disconnect.
+    private func retryFailedLoad() {
+        guard loadError != nil else { return }
+        do {
+            (credentials, authorization) = try Self.load(from: store)
+            loadError = nil
+        } catch {
+            loadError = Self.unreadable(error)
+        }
+    }
+
+    /// Why saved credentials cannot be read, after trying once more.
+    package var startupError: RingStatsError? {
+        retryFailedLoad()
+        return loadError
+    }
     package var isConfigured: Bool { credentials != nil || loadError != nil }
     package var isConnected: Bool { authorization.token != nil }
 
@@ -145,19 +167,23 @@ package actor OAuthClient: OAuthServicing {
         guard var current = authorization.token else { throw RingStatsError.notConnected }
         if current.needsRefresh || forceRefresh {
             guard let credentials else { throw RingStatsError.notConfigured }
+            let refreshToken = current.refreshToken
             if let refreshTask {
                 refreshWaiterCount += 1
                 defer { refreshWaiterCount -= 1 }
                 current = try await refreshTask.value
-                // The actor is reentrant across the await: a disconnect or an
-                // invalidation that ran meanwhile must not be overwritten.
-                guard authorization.token != nil else { throw RingStatsError.notConnected }
+                // The actor is reentrant across the await: a disconnect, an
+                // invalidation, or a new sign-in that ran meanwhile must not
+                // be overwritten.
+                guard let kept = authorization.token?.refreshToken,
+                      kept == refreshToken || kept == current.refreshToken else {
+                    throw RingStatsError.notConnected
+                }
                 var updatedAuthorization = authorization
                 updatedAuthorization.token = current
                 persistFreshAuthorization(updatedAuthorization)
                 return current.accessToken
             }
-            let refreshToken = current.refreshToken
             let task = Task { [self] in
                 let response = try await tokenRequest(
                     parameters: [
@@ -263,6 +289,7 @@ package actor OAuthClient: OAuthServicing {
     }
 
     private func ensureStoreLoaded() throws {
+        retryFailedLoad()
         if let loadError { throw loadError }
     }
 

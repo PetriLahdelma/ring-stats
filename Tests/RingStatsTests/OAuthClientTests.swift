@@ -532,5 +532,63 @@ extension HTTPStubbedTests {
             #expect(!(await restarted.isConnected))
             #expect(try store.load(StoredOAuthAuthorization.self, account: "oauth-authorization") == .empty)
         }
+
+        /// One failed Keychain read at launch, for example while the Mac is
+        /// locked, must not leave the app disconnected until it is quit.
+        @Test func credentialsAreReadAgainAfterAFailedRead() async throws {
+            let store = LoadFailingStore()
+            try store.save(ClientCredentials(clientID: "client", clientSecret: "secret"), account: "client-credentials")
+            try store.save(
+                OAuthToken(accessToken: "access", refreshToken: "refresh", expiresAt: .distantFuture),
+                account: "oauth-token"
+            )
+            store.failLoads = true
+            let recorder = HTTPStubRecorder { request in stubResponse(request, 500, "unused") }
+            let client = OAuthClient(store: store, session: recorder.session)
+            #expect(await client.startupError != nil)
+            #expect(!(await client.isConnected))
+
+            store.failLoads = false
+
+            #expect(await client.startupError == nil)
+            #expect(await client.isConnected)
+            #expect(try await client.accessToken(forceRefresh: false) == "access")
+        }
+
+        /// A caller waiting on someone else's token refresh must not write its
+        /// result over a sign-in that finished in the meantime.
+        @Test func refreshWaiterDoesNotOverwriteANewSignIn() async throws {
+            let store = TestCredentialStore()
+            try store.save(ClientCredentials(clientID: "client", clientSecret: "secret"), account: "client-credentials")
+            try store.save(
+                OAuthToken(accessToken: "expired", refreshToken: "old", expiresAt: .distantPast),
+                account: "oauth-token"
+            )
+            let hold = HTTPHold()
+            let tokenRequests = LockedInt()
+            let recorder = HTTPStubRecorder { request in
+                guard request.url?.path == "/oauth/token" else { return stubResponse(request, 200, "") }
+                // The refresh is sent first and answered last.
+                if tokenRequests.increment() == 1 {
+                    hold.hold()
+                    defer { hold.leave() }
+                    return stubResponse(request, 200, #"{"access_token":"refreshed","refresh_token":"next","expires_in":3600}"#)
+                }
+                return stubResponse(request, 200, #"{"access_token":"signed-in","refresh_token":"new","expires_in":3600}"#)
+            }
+            let client = OAuthClient(store: store, session: recorder.session)
+
+            let leader = Task { try await client.accessToken(forceRefresh: false) }
+            await eventually("the refresh to start") { hold.entered == 1 }
+            let waiter = Task { try await client.accessToken(forceRefresh: false) }
+            await eventually("the second caller to wait") { await client.refreshWaiterCount == 1 }
+            try await client.exchange(code: "code")
+            hold.release()
+            _ = await leader.result
+            _ = await waiter.result
+
+            #expect(try await client.accessToken(forceRefresh: false) == "signed-in")
+            await client.waitForRevocationRetries()
+        }
     }
 }
