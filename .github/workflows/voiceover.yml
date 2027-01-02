@@ -1,6 +1,6 @@
 name: VoiceOver
 
-# A trial: drives the built app with the Mac's real VoiceOver and keeps a
+# Drives the built app with the Mac's real VoiceOver and keeps a
 # transcript of what it says. Advisory, and separate from CI.
 on:
   pull_request:
